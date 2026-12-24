@@ -1,8 +1,7 @@
-import React, { Component } from "react";
 import './css/NavHeader.css';
 
-class Navi extends Component {
-    render = () => (
+function Navi() {
+    return (
         <header>
             <a href="/" className="brand"><span lang="ja">漢字</span> Kanji Vocabulary Game</a>
             <nav>

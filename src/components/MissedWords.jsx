@@ -1,4 +1,3 @@
-import React from "react";
 import { wordId } from "./javascript/progress.mjs";
 
 function MissedWords({ words, onPractice, onClose }) {

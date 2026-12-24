@@ -9,7 +9,13 @@ export default defineConfig({
         // Keeps the game working on older phones; Vite's default is recent browsers only.
         target: 'es2015',
         license: { fileName: 'licenses.md' },
-        chunkSizeWarningLimit: 1000, // kB; most of the bundle is the vocabulary
+        chunkSizeWarningLimit: 1000, // kB; the vocabulary is most of the download
+        rolldownOptions: {
+            output: {
+                // The words get their own file, so a code change doesn't make players download them again.
+                codeSplitting: { groups: [{ name: 'words', test: /src[\\/]data/ }] },
+            },
+        },
     },
     test: {
         environment: 'jsdom',
