@@ -1,4 +1,5 @@
-import { fetchQuest, isCorrect, words, radicals } from './fetchQuest.mjs';
+import { fetchPractice, fetchQuest, isCorrect, missedWords, words, radicals } from './fetchQuest.mjs';
+import { updateScore, wordId } from './progress.mjs';
 
 const count = (chars, char) => [...chars].filter(c => c === char).length;
 
@@ -37,4 +38,47 @@ test('accepts another word with the same prompt and meaning', () => {
     // Same kanji, different meaning: 灰 is あく (lye) or はい (ash).
     expect(isCorrect(find('灰', 'はい'), 'kana', 'あく')).toBe(false);
     expect(isCorrect(find('私', 'わたし'), 'kana', '')).toBe(false);
+});
+
+const n5 = words.filter(word => word.JLPT === 5);
+const missedOnce = (...missed) => missed.reduce((scores, word) => updateScore(scores, word, false), {});
+const ask = (times, next) => Array.from({ length: times }, () => wordId(next()));
+
+test('word ids are unique', () => {
+    expect(new Set(words.map(wordId)).size).toBe(words.length);
+});
+
+test('missed words come back sooner, on the selected levels only', () => {
+    const scores = missedOnce(n5[0]);
+    const isMissed = id => id === wordId(n5[0]);
+    // About 300 of 1000 expected; about 2 without the repeats.
+    expect(ask(1000, () => fetchQuest([5], scores)).filter(isMissed).length).toBeGreaterThan(200);
+    expect(ask(300, () => fetchQuest([4], scores)).filter(isMissed)).toEqual([]);
+    expect(ask(300, () => fetchQuest([5], scores, [wordId(n5[0])])).filter(isMissed)).toEqual([]);
+});
+
+test('known words come up less often', () => {
+    const known = n5.slice(0, n5.length / 2);
+    let scores = {};
+    for (let i = 0; i < 5; i++) known.forEach(word => { scores = updateScore(scores, word, true); });
+    const knownIds = new Set(known.map(wordId));
+    // About 111 of 1000 expected; about 500 if all were equal.
+    const asked = ask(1000, () => fetchQuest([5], scores)).filter(id => knownIds.has(id)).length;
+    expect(asked).toBeGreaterThan(20);
+    expect(asked).toBeLessThan(250);
+});
+
+test('practice asks only missed words and does not repeat one straight away', () => {
+    const [a, b, c] = n5;
+    const scores = missedOnce(a, b);
+    expect(missedWords(scores)).toEqual([b, a]);
+    expect(new Set(ask(50, () => fetchPractice(scores, [wordId(c), wordId(a)])))).toEqual(new Set([wordId(b)]));
+    expect(wordId(fetchPractice(missedOnce(a), [wordId(a)]))).toBe(wordId(a));
+});
+
+test('a missed word leaves the list after two right answers', () => {
+    let scores = updateScore(missedOnce(n5[0]), n5[0], true);
+    expect(missedWords(scores)).toHaveLength(1);
+    scores = updateScore(scores, n5[0], true);
+    expect(missedWords(scores)).toEqual([]);
 });

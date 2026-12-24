@@ -1,11 +1,14 @@
 import vocab from '../../data/vocab.json';
 import radicals from '../../data/radicals.json';
+import { getScore, wordId } from './progress.mjs';
 
 const HIRAGANA = [...(
     'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん' +
     'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽゃゅょっ'
 )];
 const DECOYS_PER_KANJI = 3;
+const MISSED_CHANCE = 0.3; // how often a question repeats a missed word, if there is one
+const RECENT = 4; // a word is not asked again within this many questions
 
 // Words written only in kana are left out: there is no kanji to solve for.
 const words = vocab
@@ -17,9 +20,41 @@ for (const word of words) {
     (wordsByLevel[word.JLPT] ??= []).push(word);
 }
 
+const wordsById = new Map(words.map(word => [wordId(word), word]));
+
 // levels: array of JLPT levels, e.g. [5, 4]
-function fetchQuest(levels) {
-    const word = pickRandom(wordsByLevel[pickRandom(levels)]);
+// scores: see progress.mjs
+// recent: ids of the words asked before, latest first
+function fetchQuest(levels, scores = {}, recent = []) {
+    const isRecent = word => recent.slice(0, RECENT).includes(wordId(word));
+    const missed = missedWords(scores).filter(word => levels.includes(word.JLPT) && !isRecent(word));
+    if (missed.length > 0 && Math.random() < MISSED_CHANCE) return toQuest(pickRandom(missed));
+
+    let word;
+    do {
+        word = pickRandom(wordsByLevel[pickRandom(levels)]);
+    } while (isRecent(word) || Math.random() >= 0.5 ** Math.max(getScore(scores, word), 0));
+    return toQuest(word);
+}
+
+// Asks only missed words, from any level. There must be at least one.
+function fetchPractice(scores, recent = []) {
+    const missed = missedWords(scores);
+    // On a short list, only the words asked longest ago are left to choose from.
+    const missedIds = missed.map(wordId);
+    const skip = recent.filter(id => missedIds.includes(id)).slice(0, Math.min(RECENT, missed.length - 1));
+    return toQuest(pickRandom(missed.filter(word => !skip.includes(wordId(word)))));
+}
+
+// Latest miss first.
+function missedWords(scores) {
+    return Object.keys(scores)
+        .filter(id => scores[id] < 0 && wordsById.has(id))
+        .map(id => wordsById.get(id))
+        .reverse();
+}
+
+function toQuest(word) {
     return {
         ...word,
         choiceKanji: getChoiceKanji(word.kanji),
@@ -96,4 +131,4 @@ function shuffle(array) {
     return array;
 }
 
-export { fetchQuest, isCorrect, words, radicals };
+export { fetchQuest, fetchPractice, missedWords, isCorrect, words, radicals };

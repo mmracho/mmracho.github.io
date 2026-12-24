@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import './css/Game.css';
-import { fetchQuest, isCorrect } from "./javascript/fetchQuest.mjs";
+import MissedWords from './MissedWords.mjs';
+import { fetchPractice, fetchQuest, isCorrect, missedWords } from "./javascript/fetchQuest.mjs";
+import { loadScores, saveScores, updateScore, wordId } from "./javascript/progress.mjs";
 
 const LEVELS = [5, 4, 3, 2, 1];
 const NO_LEVEL = "Please select at least one JLPT level.";
@@ -32,6 +34,11 @@ function Game() {
     const [skipped, setSkipped] = useState(null); // the question just skipped
     const [result, setResult] = useState(null); // { correct } of the last check
     const [notice, setNotice] = useState('');
+    const [scores, setScores] = useState(loadScores);
+    const [failed, setFailed] = useState(false); // the current question no longer counts as known
+    const [listOpen, setListOpen] = useState(false);
+    const [paused, setPaused] = useState(null); // the game to return to while practicing missed words
+    const recent = useRef([]); // ids of the words asked, latest first
 
     useEffect(() => {
         if (!result) return;
@@ -42,21 +49,59 @@ function Game() {
     const choices = quest ? (mode === 'kanji' ? quest.choiceKanji : quest.choiceKana) : [];
     const answer = picks.map(index => choices[index]).join('');
 
+    const missed = missedWords(scores);
+
+    const showQuestion = (newQuest) => {
+        recent.current = [wordId(newQuest), ...recent.current.filter(id => id !== wordId(newQuest))];
+        setQuest(newQuest);
+        setPicks([]);
+        setSkipped(null);
+        setFailed(false);
+    }
+
+    const changeScores = (newScores) => {
+        setScores(newScores);
+        saveScores(newScores);
+    }
+
     // Shows a new question and sets the streak, unless no level is selected.
-    const nextQuestion = (streak) => {
-        if (levels.length === 0) {
+    // Practice needs no level and leaves the streak alone.
+    const nextQuestion = (streak, newScores = scores) => {
+        if (paused) {
+            if (missedWords(newScores).length > 0) {
+                showQuestion(fetchPractice(newScores, recent.current));
+            } else {
+                stopPractice();
+                setListOpen(true);
+            }
+        } else if (levels.length === 0) {
             setNotice(NO_LEVEL);
             return false;
+        } else {
+            showQuestion(fetchQuest(levels, newScores, recent.current));
+            setCurrentStreak(streak);
+            if (streak > highestStreak) {
+                setHighestStreak(streak);
+                saveHighestStreak(streak);
+            }
         }
-        setQuest(fetchQuest(levels));
-        setPicks([]);
-        setCurrentStreak(streak);
-        setSkipped(null);
-        if (streak > highestStreak) {
-            setHighestStreak(streak);
-            saveHighestStreak(streak);
-        }
+        if (newScores !== scores) changeScores(newScores);
         return true;
+    }
+
+    const startPractice = () => {
+        setPaused({ quest, mode, failed });
+        setNotice('');
+        setListOpen(false);
+        showQuestion(fetchPractice(scores, recent.current));
+    }
+
+    const stopPractice = () => {
+        if (paused.quest) showQuestion(paused.quest);
+        else setQuest(null);
+        setMode(paused.mode);
+        setFailed(paused.failed);
+        setPaused(null);
     }
 
     const toggleLevel = (level) => {
@@ -69,7 +114,10 @@ function Game() {
     }
 
     const skip = () => {
-        if (nextQuestion(0)) setSkipped(quest);
+        if (!nextQuestion(0, updateScore(scores, quest, false))) return;
+        setSkipped(quest);
+        // The last missed word comes straight back, with its answer still on screen.
+        setFailed(paused !== null && missed.length === 1);
     }
 
     const togglePick = (index) => {
@@ -79,8 +127,10 @@ function Game() {
     const checkAnswer = () => {
         if (!isCorrect(quest, mode, answer)) {
             setResult({ correct: false });
-            setCurrentStreak(0);
-        } else if (nextQuestion(currentStreak + 1)) {
+            setFailed(true);
+            changeScores(updateScore(scores, quest, false));
+            if (!paused) setCurrentStreak(0);
+        } else if (nextQuestion(currentStreak + 1, failed ? scores : updateScore(scores, quest, true))) {
             setResult({ correct: true });
         }
     }
@@ -90,7 +140,8 @@ function Game() {
             <h1>Welcome!</h1>
             <p id="inst"><br />Select your preferred JLPT level/s and press START<br /><br />
                 Instructions: After pressing start, select boxes to fill in the answer field then press CHECK to see if you're correct.<br />
-                Note: Skipping or switching modes after starting resets your current streak! Your highest streak is saved in this browser.
+                Note: Skipping or switching modes after starting resets your current streak! Your highest streak is saved in this browser.<br />
+                Words you skip or get wrong come back sooner, and you can practice them from MISSED WORDS.
             </p>
             <div className="cnameFields">
                 <fieldset className="cnameFieldset">
@@ -115,8 +166,12 @@ function Game() {
                 </fieldset>
             </div>
             {notice && <p role="alert" className="cnameNotice">{notice}</p>}
-            {!quest && <input type="button" value="START" className="cnameBtn cnameBtnStart" onClick={() => nextQuestion(0)} />}
-            {quest && <>
+            {!listOpen && !quest && <input type="button" value="START" className="cnameBtn cnameBtnStart" onClick={() => nextQuestion(0)} />}
+            {paused
+                ? <input type="button" value="STOP PRACTICE" className="cnameBtn" onClick={stopPractice} />
+                : !listOpen && <input type="button" value={`MISSED WORDS (${missed.length})`} className="cnameBtn" onClick={() => setListOpen(true)} />}
+            {listOpen && <MissedWords words={missed} onPractice={startPractice} onClose={() => setListOpen(false)} />}
+            {!listOpen && quest && <>
                 {skipped && (
                     <p role="status" className="cnameSkipped">
                         Skipped: <strong lang="ja">{skipped.kanji}（{skipped.kana}）</strong> {skipped.meaning}
@@ -146,7 +201,9 @@ function Game() {
                         </div>
                         <input type="button" value="CHECK" className="cnameBtn" onClick={checkAnswer} />
                     </div>
-                    <div className="cnameStreak">Current Streak <br /> <p>{currentStreak}</p></div>
+                    {paused
+                        ? <div className="cnameStreak">Words Left <br /> <p>{missed.length}</p></div>
+                        : <div className="cnameStreak">Current Streak <br /> <p>{currentStreak}</p></div>}
                 </section>
             </>}
             <div role="status">
