@@ -7,10 +7,9 @@ import Game from './components/Game.jsx';
 function App() {
   return (
     <div className="App">
-      <div><Navi /></div>
-      <div className='bodyGame'><Game /></div>
-      <div><Footer /></div>
-      
+      <Navi />
+      <Game />
+      <Footer />
     </div>
   );
 }
