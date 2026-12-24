@@ -18,8 +18,14 @@ After adding words, run `python scripts/build_radicals.py` so that new kanji get
 ## Missed words
 Each browser keeps a score per word, explained in `src/components/javascript/progress.mjs`. Scores are tied to a word's kanji, kana and level, so changing one of those in `vocab.json` resets that word.
 
+## Running it on your computer
+Needs Node.js 22.22.2 or newer (Node 24: 24.15 or newer). Run `npm install` once, then:
+- `npm start` opens a local copy that updates as you edit
+- `npm test` runs the tests
+- `npm run lint` looks for common mistakes in the code
+- `npm run preview` shows the result of `npm run build`
+
 ## Releasing
 The live site is the built copy in `docs/`. Run `npm run build` and replace the contents of `docs/` with `build/`.
 
-Used Create React App for my base.
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Built with [Vite](https://vite.dev/).

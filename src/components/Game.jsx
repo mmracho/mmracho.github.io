@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import './css/Game.css';
-import MissedWords from './MissedWords.mjs';
+import MissedWords from './MissedWords.jsx';
 import { fetchPractice, fetchQuest, isCorrect, missedWords } from "./javascript/fetchQuest.mjs";
 import { loadScores, saveScores, updateScore, wordId } from "./javascript/progress.mjs";
 

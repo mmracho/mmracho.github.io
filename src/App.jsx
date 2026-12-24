@@ -1,7 +1,7 @@
 import './App.css';
-import Navi from './components/NavHeader.js';
-import Footer from './components/Footer.js';
-import Game from './components/Game.mjs';
+import Navi from './components/NavHeader.jsx';
+import Footer from './components/Footer.jsx';
+import Game from './components/Game.jsx';
 
 
 function App() {

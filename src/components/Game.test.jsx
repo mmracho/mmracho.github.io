@@ -1,11 +1,11 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import Game from './Game.mjs';
+import Game from './Game.jsx';
 import { fetchQuest } from './javascript/fetchQuest.mjs';
 
-jest.mock('./javascript/fetchQuest.mjs', () => ({
-    ...jest.requireActual('./javascript/fetchQuest.mjs'),
-    fetchQuest: jest.fn(),
+vi.mock('./javascript/fetchQuest.mjs', async (importActual) => ({
+    ...await importActual(),
+    fetchQuest: vi.fn(),
 }));
 
 const quest = {
