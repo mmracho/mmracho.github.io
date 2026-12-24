@@ -1,8 +1,7 @@
-import React, { Component } from "react";
 import './css/Footer.css';
 
-class Footer extends Component {
-    render = () => (
+function Footer() {
+    return (
         <footer>
             <p>Author: Martin Racho</p>
             <p>Contact Me: mmracho@gmail.com</p>

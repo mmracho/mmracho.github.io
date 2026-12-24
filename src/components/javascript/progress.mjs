@@ -4,6 +4,7 @@
 // A miss sets the score to MISSED; each right first try adds a point, so a
 // missed word leaves the list after two of them.
 const SCORES_KEY = 'vocab-game.scores';
+const STREAK_KEY = 'vocab-game.highestStreak';
 const MISSED = -2;
 const MAX_SCORE = 3;
 
@@ -19,19 +20,25 @@ function updateScore(scores, word, correct) {
         : { ...others, [wordId(word)]: MISSED };
 }
 
-// Storage can be blocked or hold something unreadable; the game then starts afresh.
-function loadScores() {
+// Storage can be blocked (e.g. by privacy settings) or hold something unreadable;
+// the game then still works but starts afresh.
+function load(key) {
     try {
-        return { ...JSON.parse(localStorage.getItem(SCORES_KEY)) };
+        return JSON.parse(localStorage.getItem(key));
     } catch {
-        return {};
+        return null;
     }
 }
 
-function saveScores(scores) {
+function save(key, value) {
     try {
-        localStorage.setItem(SCORES_KEY, JSON.stringify(scores));
+        localStorage.setItem(key, JSON.stringify(value));
     } catch { }
 }
 
-export { wordId, getScore, updateScore, loadScores, saveScores };
+const loadScores = () => ({ ...load(SCORES_KEY) });
+const saveScores = (scores) => save(SCORES_KEY, scores);
+const loadHighestStreak = () => Number(load(STREAK_KEY)) || 0;
+const saveHighestStreak = (streak) => save(STREAK_KEY, streak);
+
+export { wordId, getScore, updateScore, loadScores, saveScores, loadHighestStreak, saveHighestStreak };

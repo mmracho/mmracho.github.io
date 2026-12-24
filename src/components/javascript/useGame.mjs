@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from 'react';
+import { fetchPractice, fetchQuest, isCorrect, missedWords } from './fetchQuest.mjs';
+import { loadHighestStreak, loadScores, saveHighestStreak, saveScores, updateScore, wordId } from './progress.mjs';
+
+const NO_LEVEL = "Please select at least one JLPT level.";
+
+// The rules of the game: what is on screen and what each button does.
+// The components only draw what this returns.
+function useGame() {
+    const [mode, setMode] = useState('kanji'); // the side being solved: 'kanji' or 'kana'
+    const [levels, setLevels] = useState([]);
+    const [quest, setQuest] = useState(null);
+    const [picks, setPicks] = useState([]); // indexes of the picked tiles, in order
+    const [currentStreak, setCurrentStreak] = useState(0);
+    const [highestStreak, setHighestStreak] = useState(loadHighestStreak);
+    const [skipped, setSkipped] = useState(null); // the question just skipped
+    const [result, setResult] = useState(null); // { correct } of the last check
+    const [notice, setNotice] = useState('');
+    const [scores, setScores] = useState(loadScores);
+    const [failed, setFailed] = useState(false); // the current question no longer counts as known
+    const [listOpen, setListOpen] = useState(false);
+    const [paused, setPaused] = useState(null); // the game to return to while practicing missed words
+    const recent = useRef([]); // ids of the words asked, latest first
+
+    useEffect(() => {
+        if (!result) return;
+        const timer = setTimeout(() => setResult(null), 1000);
+        return () => clearTimeout(timer);
+    }, [result]);
+
+    const choices = quest ? (mode === 'kanji' ? quest.choiceKanji : quest.choiceKana) : [];
+    const answer = picks.map(index => choices[index]).join('');
+
+    const missed = missedWords(scores);
+
+    const showQuestion = (newQuest) => {
+        recent.current = [wordId(newQuest), ...recent.current.filter(id => id !== wordId(newQuest))];
+        setQuest(newQuest);
+        setPicks([]);
+        setSkipped(null);
+        setFailed(false);
+    }
+
+    const changeScores = (newScores) => {
+        setScores(newScores);
+        saveScores(newScores);
+    }
+
+    // Shows a new question and sets the streak, unless no level is selected.
+    // Practice needs no level and leaves the streak alone.
+    const nextQuestion = (streak, newScores = scores) => {
+        if (paused) {
+            if (missedWords(newScores).length > 0) {
+                showQuestion(fetchPractice(newScores, recent.current));
+            } else {
+                stopPractice();
+                setListOpen(true);
+            }
+        } else if (levels.length === 0) {
+            setNotice(NO_LEVEL);
+            return false;
+        } else {
+            showQuestion(fetchQuest(levels, newScores, recent.current));
+            setCurrentStreak(streak);
+            if (streak > highestStreak) {
+                setHighestStreak(streak);
+                saveHighestStreak(streak);
+            }
+        }
+        if (newScores !== scores) changeScores(newScores);
+        return true;
+    }
+
+    const startPractice = () => {
+        setPaused({ quest, mode, failed });
+        setNotice('');
+        setListOpen(false);
+        showQuestion(fetchPractice(scores, recent.current));
+    }
+
+    const stopPractice = () => {
+        if (paused.quest) showQuestion(paused.quest);
+        else setQuest(null);
+        setMode(paused.mode);
+        setFailed(paused.failed);
+        setPaused(null);
+    }
+
+    const toggleLevel = (level) => {
+        setNotice('');
+        setLevels(levels.includes(level) ? levels.filter(l => l !== level) : [...levels, level]);
+    }
+
+    const changeMode = (newMode) => {
+        if (!quest || nextQuestion(0)) setMode(newMode);
+    }
+
+    const skip = () => {
+        if (!nextQuestion(0, updateScore(scores, quest, false))) return;
+        setSkipped(quest);
+        // The last missed word comes straight back, with its answer still on screen.
+        setFailed(paused !== null && missed.length === 1);
+    }
+
+    const togglePick = (index) => {
+        setPicks(picks.includes(index) ? picks.filter(i => i !== index) : [...picks, index]);
+    }
+
+    const checkAnswer = () => {
+        // Nothing picked: most likely the second tap of a double tap, on the next question.
+        if (picks.length === 0) return;
+        if (!isCorrect(quest, mode, answer)) {
+            setResult({ correct: false });
+            setFailed(true);
+            changeScores(updateScore(scores, quest, false));
+            if (!paused) setCurrentStreak(0);
+        } else if (nextQuestion(currentStreak + 1, failed ? scores : updateScore(scores, quest, true))) {
+            setResult({ correct: true });
+        }
+    }
+
+    return {
+        mode, levels, quest, picks, choices, answer, currentStreak, highestStreak, skipped, result, notice, missed, listOpen,
+        practicing: paused !== null,
+        start: () => nextQuestion(0),
+        openList: () => setListOpen(true),
+        closeList: () => setListOpen(false),
+        clearPicks: () => setPicks([]),
+        startPractice, stopPractice, toggleLevel, changeMode, togglePick, skip, checkAnswer,
+    };
+}
+
+export default useGame;

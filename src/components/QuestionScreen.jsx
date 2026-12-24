@@ -1,0 +1,62 @@
+import { LevelOptions, ModeOptions } from './Options.jsx';
+import Squares from './Squares.jsx';
+
+const ANSWER_SQUARES = 5; // always at least this many, so they don't give away the answer's length
+
+function QuestionScreen({ game }) {
+    const { mode, quest, picks, choices, answer, skipped, missed, practicing } = game;
+    const prompt = [...(mode === 'kanji' ? quest.kana : quest.kanji)];
+
+    return (
+        <>
+            <div className="toolbar">
+                <LevelOptions {...game} />
+                <ModeOptions {...game} />
+                {practicing
+                    ? <button type="button" className="btn" onClick={game.stopPractice}>Stop practice</button>
+                    : <button type="button" className="btn" onClick={game.openList}>Missed words ({missed.length})</button>}
+            </div>
+            {game.notice && <p role="alert" className="notice">{game.notice}</p>}
+            {skipped && (
+                <p role="status" className="skipped">
+                    Skipped: <strong lang="ja">{skipped.kanji}（{skipped.kana}）</strong> {skipped.meaning}
+                </p>
+            )}
+            <div className="question">
+                <section>
+                    <h1 lang="ja" aria-label={prompt.join('')} className={prompt.length > 4 ? 'prompt promptLong' : 'prompt'}>
+                        <Squares chars={prompt} />
+                    </h1>
+                    <p className="meaning">{quest.meaning}</p>
+                    <p>JLPT N{quest.JLPT}</p>
+                    <p className="answerLabel" id="answerLabel">Your answer</p>
+                    <output lang="ja" className="answer" aria-labelledby="answerLabel">
+                        <Squares chars={[...answer]} min={ANSWER_SQUARES} />
+                    </output>
+                </section>
+                <section>
+                    <ul className={choices.length > 12 ? 'choices choicesMany' : 'choices'} lang="ja">
+                        {choices.map((item, index) => (
+                            <li key={index}>
+                                <button type="button" aria-pressed={picks.includes(index)} onClick={() => game.togglePick(index)}>{item}</button>
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="buttons">
+                        <button type="button" className="btn" onClick={game.skip}>Skip</button>
+                        <button type="button" className="btn" onClick={game.clearPicks}>Clear</button>
+                        <button type="button" className="btn btnMain" onClick={game.checkAnswer}>Check</button>
+                    </div>
+                </section>
+            </div>
+            <div className="scores">
+                {practicing
+                    ? <div>Words left <b>{missed.length}</b></div>
+                    : <div>Current streak <b>{game.currentStreak}</b></div>}
+                <div>Highest streak <b>{game.highestStreak}</b></div>
+            </div>
+        </>
+    );
+}
+
+export default QuestionScreen;
