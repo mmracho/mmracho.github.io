@@ -107,6 +107,8 @@ function useGame() {
     }
 
     const checkAnswer = () => {
+        // Nothing picked: most likely the second tap of a double tap, on the next question.
+        if (picks.length === 0) return;
         if (!isCorrect(quest, mode, answer)) {
             setResult({ correct: false });
             setFailed(true);

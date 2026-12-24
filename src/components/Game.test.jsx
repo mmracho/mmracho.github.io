@@ -74,6 +74,17 @@ test('a correct answer does not score while no level is selected', () => {
     expect(streaks()).toEqual([0, 0]);
 });
 
+test('a double tap on Check does not count against the next word', () => {
+    userEvent.click(screen.getByLabelText('N5'));
+    click('Start');
+    click('母');
+    click('Check');
+    click('Check');
+    expect(streaks()).toEqual([1, 1]);
+    expect(screen.getByLabelText('Correct')).toBeInTheDocument();
+    expect(Object.values(JSON.parse(localStorage.getItem('vocab-game.scores')))).toEqual([1]);
+});
+
 test('shows the skipped answer until the next question', () => {
     userEvent.click(screen.getByLabelText('N5'));
     click('Start');
