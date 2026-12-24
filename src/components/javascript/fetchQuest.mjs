@@ -1,109 +1,99 @@
-import { getVocabs, checkKanji } from './vocab.mjs';
-import { getKRAD } from './krad.mjs';
-import { getRADK } from './radk.mjs';
-import { hiraganaList } from './hirgana.mjs';
+import vocab from '../../data/vocab.json';
+import radicals from '../../data/radicals.json';
 
+const HIRAGANA = [...(
+    'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん' +
+    'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽゃゅょっ'
+)];
+const DECOYS_PER_KANJI = 3;
 
-function fetchQuest(level) {
-    function createQuest(kanji, kana, meaning, JLPT, choiceKanji, choiceKana) {
-        return {
-            kanji: kanji,
-            kana: kana,
-            meaning: meaning,
-            JLPT: JLPT,
-            choiceKanji: choiceKanji,
-            choiceKana: choiceKana
-        };
-    }
-    const test = level.split("");
-    const randLevel = test[Math.floor(Math.random() * level.length)];
-    const randVocab = getVocab(parseInt(randLevel));
-    const quest = createQuest(randVocab.kanji,
-        randVocab.kana,
-        randVocab.meaning,
-        randVocab.JLPT,
-        getChoiceKanji(randVocab.kanji),
-        getChoiceKana(randVocab.kana))
+// Words written only in kana are left out: there is no kanji to solve for.
+const words = vocab
+    .map(([kanji, kana, meaning, JLPT]) => ({ kanji, kana, meaning, JLPT }))
+    .filter(word => /[\u4e00-\u9fff]/.test(word.kanji));
 
-    return quest;
+const wordsByLevel = {};
+for (const word of words) {
+    (wordsByLevel[word.JLPT] ??= []).push(word);
 }
 
-function getVocab(level) {
-    const list = getVocabs(level);
-    const randVocabInd = Math.floor(Math.random() * list.length)
-    return list[randVocabInd];
+// levels: array of JLPT levels, e.g. [5, 4]
+function fetchQuest(levels) {
+    const word = pickRandom(wordsByLevel[pickRandom(levels)]);
+    return {
+        ...word,
+        choiceKanji: getChoiceKanji(word.kanji),
+        choiceKana: getChoiceKana(word.kana),
+    };
+}
+
+// field: the side being solved, 'kanji' or 'kana'.
+// Another word is also right when it has the same prompt and shares a meaning,
+// e.g. 私 can be read わたし or わたくし.
+function isCorrect(quest, field, answer) {
+    if (answer === quest[field]) return true;
+    const prompt = field === 'kanji' ? 'kana' : 'kanji';
+    const meanings = splitMeaning(quest.meaning);
+    return words.some(word =>
+        word[field] === answer &&
+        word[prompt] === quest[prompt] &&
+        splitMeaning(word.meaning).some(meaning => meanings.includes(meaning))
+    );
+}
+
+// "(hon) Aunt, lady" -> ["aunt", "lady"]
+function splitMeaning(meaning) {
+    return meaning
+        .toLowerCase()
+        .replace(/\([^)]*\)/g, '')
+        .split(',')
+        .map(part => part.trim())
+        .filter(Boolean);
 }
 
 function getChoiceKanji(kanji) {
-    // const vocabCount = kanji.length;
-    const listChar = kanji.split("");
-    const choices = [];
-    let temp = [];
-    let tally = [];
-
-    for (let x in listChar) {
-        if (hiraganaList.includes(listChar[x])) {
-            choices.push(listChar[x]);
-        } else {
-            const listRadical = getKRAD(listChar[x]).split("");
-            if (listRadical.length !== 0) {
-                temp = [];
-                for (let y in listRadical) {
-                    const z = getRADK(listRadical[y]).split("");
-                    temp = temp.concat(z.filter(a => checkKanji(a)))
-                }
-                shuffle(temp);
-                tally = temp.reduce((t, v) => (t[v] = (t[v] || 0) + 1, t), {})
-                temp = Object.fromEntries(
-                    Object.entries(tally).sort(([, a], [, b]) => a - b)
-                )
-                tally = Object.entries(temp);
-                temp = tally.slice(-3);
-                for (let x in temp) {
-                    choices.push(temp[x][0])
-                }
-                if (!choices.includes(listChar[x])) choices.push(listChar[x]);
-
-            } else {
-                choices.push(listChar[x])
-            }
-
-        }
-
+    const choices = new Set(kanji);
+    for (const char of new Set(kanji)) {
+        similarKanji(char)
+            .filter(other => !choices.has(other))
+            .slice(0, DECOYS_PER_KANJI)
+            .forEach(other => choices.add(other));
     }
-    shuffle(choices);
-    return choices;
+    return shuffle(withRepeats(kanji, choices));
+}
+
+// Other kanji, most shared radicals first, ties in random order.
+function similarKanji(kanji) {
+    const target = radicals[kanji];
+    if (!target) return [];
+    const scored = Object.entries(radicals).map(([other, parts]) => {
+        const shared = [...parts].filter(part => target.includes(part)).length;
+        return [other, shared / (target.length + parts.length - shared)];
+    });
+    return shuffle(scored).sort((a, b) => b[1] - a[1]).map(([other]) => other);
 }
 
 function getChoiceKana(kana) {
-    const vocabCount = kana.length;
-    let choices = kana.split("");
-    let count = vocabCount;
-    while (count < vocabCount * 2) {
-        const randomIndex = Math.floor(Math.random() * hiraganaList.length);
-        if (!choices.includes(hiraganaList[randomIndex])) choices.push(hiraganaList[randomIndex]);
-        count++
-    }
-    shuffle(choices);
-    return choices;
+    const decoys = shuffle(HIRAGANA.filter(char => !kana.includes(char)));
+    return shuffle([...kana, ...decoys.slice(0, kana.length)]);
+}
+
+// One tile per choice, plus an extra tile for each character the answer repeats.
+function withRepeats(answer, choices) {
+    const extras = [...answer].filter((char, index) => answer.indexOf(char) !== index);
+    return [...choices, ...extras];
+}
+
+function pickRandom(array) {
+    return array[Math.floor(Math.random() * array.length)];
 }
 
 function shuffle(array) {
-    let currentIndex = array.length, randomIndex;
-
-    // While there remain elements to shuffle.
-    while (currentIndex !== 0) {
-
-        // Pick a remaining element.
-        randomIndex = Math.floor(Math.random() * currentIndex);
-        currentIndex--;
-
-        // And swap it with the current element.
-        [array[currentIndex], array[randomIndex]] = [
-            array[randomIndex], array[currentIndex]];
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
     }
-
     return array;
 }
 
-export { fetchQuest };
+export { fetchQuest, isCorrect, words, radicals };
