@@ -8,6 +8,7 @@ test('every word is complete', () => {
         !/^[ぁ-ゖァ-ヺー]+$/.test(word.kana) ||
         !/^[\u4e00-\u9fffぁ-ゖァ-ヺー々]+$/.test(word.kanji) ||
         !word.meaning.trim() ||
+        word.meaning.startsWith('#') || // a spreadsheet error, e.g. #NAME?
         ![1, 2, 3, 4, 5].includes(word.JLPT)
     );
     expect(broken).toEqual([]);
@@ -35,8 +36,9 @@ test('accepts another word with the same prompt and meaning', () => {
     const find = (kanji, kana) => words.find(word => word.kanji === kanji && word.kana === kana);
     expect(isCorrect(find('私', 'わたし'), 'kana', 'わたし')).toBe(true);
     expect(isCorrect(find('私', 'わたし'), 'kana', 'わたくし')).toBe(true);
-    // Same kanji, different meaning: 灰 is あく (lye) or はい (ash).
-    expect(isCorrect(find('灰', 'はい'), 'kana', 'あく')).toBe(false);
+    // Same kanji, different meaning: 角 is かく (angle) or かど (corner).
+    expect(find('角', 'かく')).toBeDefined();
+    expect(isCorrect(find('角', 'かど'), 'kana', 'かく')).toBe(false);
     expect(isCorrect(find('私', 'わたし'), 'kana', '')).toBe(false);
 });
 
