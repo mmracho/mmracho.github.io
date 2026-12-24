@@ -3,15 +3,21 @@ import { wordId } from "./javascript/progress.mjs";
 
 function MissedWords({ words, onPractice, onClose }) {
     return (
-        <section className="cnameMissed">
-            <h2>Missed Words</h2>
-            {words.length === 0
-                ? <p>No missed words. Words you skip or get wrong will show up here.</p>
-                : <p>A word leaves this list once you get it right twice on the first try.</p>}
-            {words.length > 0 && <input type="button" value="PRACTICE" className="cnameBtn" onClick={onPractice} />}
-            <input type="button" value="BACK" className="cnameBtn" onClick={onClose} />
+        <section>
+            <div className="missedHead">
+                <div>
+                    <h1>Missed words</h1>
+                    <p>{words.length === 0
+                        ? 'No missed words. Words you skip or get wrong will show up here.'
+                        : 'A word leaves this list once you get it right twice on the first try.'}</p>
+                </div>
+                <div className="buttons">
+                    <button type="button" className="btn" onClick={onClose}>Back</button>
+                    {words.length > 0 && <button type="button" className="btn btnMain" onClick={onPractice}>Practice</button>}
+                </div>
+            </div>
             {words.length > 0 && (
-                <table>
+                <table className="missed">
                     <thead>
                         <tr><th>Word</th><th>Reading</th><th>Meaning</th><th>Level</th></tr>
                     </thead>

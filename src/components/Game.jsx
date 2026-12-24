@@ -6,7 +6,23 @@ import { loadScores, saveScores, updateScore, wordId } from "./javascript/progre
 
 const LEVELS = [5, 4, 3, 2, 1];
 const NO_LEVEL = "Please select at least one JLPT level.";
+const ANSWER_SQUARES = 5; // always at least this many, so they don't give away the answer's length
 const STREAK_KEY = 'vocab-game.highestStreak';
+
+// Red pen marks, as a teacher would draw them.
+const CIRCLE = 'M50 10C22 10 10 32 11 52c1 24 20 38 41 37 24-1 38-19 37-41C88 24 70 9 46 13';
+const CROSS = 'M22 22 78 78M78 22 22 78';
+const FLOWER = 'M50 50c3-7 12-3 10 5-3 11-19 11-23 0-4-14 9-25 23-21 17 4 22 24 12 36-12 15-37 11-45-6' +
+    'M27 64C10 66 6 50 18 45 6 34 17 20 30 27 31 11 50 8 55 21 66 10 82 20 77 34c15 1 18 19 5 25 9 12-3 25-16 19-4 13-24 13-27 0-6 5-14-3-12-14';
+
+// Practice paper: one character per square.
+function Squares({ chars, min = 0 }) {
+    return (
+        <span className="squares">
+            {Array.from({ length: Math.max(min, chars.length) }, (_, index) => <span key={index}>{chars[index]}</span>)}
+        </span>
+    );
+}
 
 // Storage can be blocked (e.g. by privacy settings); the game then still works
 // but forgets the streak.
@@ -135,84 +151,116 @@ function Game() {
         }
     }
 
+    const shownPrompt = quest && [...(mode === 'kanji' ? quest.kana : quest.kanji)];
+
+    const levelOptions = (
+        <fieldset className="options">
+            <legend>JLPT level</legend>
+            {LEVELS.map(level => (
+                <label key={level} className="option">
+                    <input type="checkbox" checked={levels.includes(level)} onChange={() => toggleLevel(level)} />
+                    <span>N{level}</span>
+                </label>
+            ))}
+        </fieldset>
+    );
+    const modeOptions = (
+        <fieldset className="options">
+            <legend>Mode</legend>
+            <label className="option">
+                <input type="radio" name="mode" checked={mode === 'kanji'} onChange={() => changeMode('kanji')} />
+                <span>Solve for kanji</span>
+            </label>
+            <label className="option">
+                <input type="radio" name="mode" checked={mode === 'kana'} onChange={() => changeMode('kana')} />
+                <span>Solve for kana</span>
+            </label>
+        </fieldset>
+    );
+    const missedButton = <button type="button" className="btn" onClick={() => setListOpen(true)}>Missed words ({missed.length})</button>;
+    const alert = notice && <p role="alert" className="notice">{notice}</p>;
+
     return (
-        <main className="cnameBodyDef">
-            <h1>Welcome!</h1>
-            <p id="inst"><br />Select your preferred JLPT level/s and press START<br /><br />
-                Instructions: After pressing start, select boxes to fill in the answer field then press CHECK to see if you're correct.<br />
-                Note: Skipping or switching modes after starting resets your current streak! Your highest streak is saved in this browser.<br />
-                Words you skip or get wrong come back sooner, and you can practice them from MISSED WORDS.
-            </p>
-            <div className="cnameFields">
-                <fieldset className="cnameFieldset">
-                    <legend>JLPT OPTIONS:</legend>
-                    <div>
-                        {LEVELS.map(level => (
-                            <React.Fragment key={level}>
-                                <input type="checkbox" id={"N" + level} checked={levels.includes(level)} onChange={() => toggleLevel(level)} />
-                                <label htmlFor={"N" + level}>N{level}</label>
-                            </React.Fragment>
-                        ))}
-                    </div>
-                </fieldset>
-                <fieldset className="cnameFieldset">
-                    <legend>MODE:</legend>
-                    <div>
-                        <input type="radio" id="radKanji" name="mode" checked={mode === 'kanji'} onChange={() => changeMode('kanji')} />
-                        <label htmlFor="radKanji">Solve For Kanji</label>
-                        <input type="radio" id="radKana" name="mode" checked={mode === 'kana'} onChange={() => changeMode('kana')} />
-                        <label htmlFor="radKana">Solve For Kana</label>
-                    </div>
-                </fieldset>
-            </div>
-            {notice && <p role="alert" className="cnameNotice">{notice}</p>}
-            {!listOpen && !quest && <input type="button" value="START" className="cnameBtn cnameBtnStart" onClick={() => nextQuestion(0)} />}
-            {paused
-                ? <input type="button" value="STOP PRACTICE" className="cnameBtn" onClick={stopPractice} />
-                : !listOpen && <input type="button" value={`MISSED WORDS (${missed.length})`} className="cnameBtn" onClick={() => setListOpen(true)} />}
+        <main>
             {listOpen && <MissedWords words={missed} onPractice={startPractice} onClose={() => setListOpen(false)} />}
+            {!listOpen && !quest && (
+                <section className="start">
+                    <div className="hero" lang="ja" aria-hidden="true">
+                        <Squares chars={['言', '葉']} />
+                        <svg viewBox="0 0 100 100"><path d={FLOWER} /></svg>
+                    </div>
+                    <div className="setup">
+                        <h1>Welcome!</h1>
+                        <p>Select your preferred JLPT levels and press Start.</p>
+                        {levelOptions}
+                        {modeOptions}
+                        {alert}
+                        <div className="buttons">
+                            <button type="button" className="btn btnMain" onClick={() => nextQuestion(0)}>Start</button>
+                            {missedButton}
+                        </div>
+                    </div>
+                    <div className="howTo">
+                        <h2>How to play</h2>
+                        <p>Select boxes to fill in the answer, then press Check to see if you're correct.</p>
+                        <p>Skipping or switching modes resets your current streak. Your highest streak is saved in this browser.</p>
+                        <p>Words you skip or get wrong come back sooner, and you can practice them from Missed words.</p>
+                    </div>
+                </section>
+            )}
             {!listOpen && quest && <>
+                <div className="toolbar">
+                    {levelOptions}
+                    {modeOptions}
+                    {paused
+                        ? <button type="button" className="btn" onClick={stopPractice}>Stop practice</button>
+                        : missedButton}
+                </div>
+                {alert}
                 {skipped && (
-                    <p role="status" className="cnameSkipped">
+                    <p role="status" className="skipped">
                         Skipped: <strong lang="ja">{skipped.kanji}（{skipped.kana}）</strong> {skipped.meaning}
                     </p>
                 )}
-                <section className="cnameSection1">
-                    <div className="cnameQuestion">
-                        <h1 lang="ja">{mode === 'kanji' ? quest.kana : quest.kanji}</h1>
-                    </div>
-                    <p>{quest.meaning}</p>
-                    <p>JLPT N{quest.JLPT}</p>
-                    <ul className="cnameChoices" lang="ja">
-                        {choices.map((item, index) => (
-                            <li key={index}>
-                                <button type="button" className="alternative" aria-pressed={picks.includes(index)} onClick={() => togglePick(index)}>{item}</button>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-                <section className="cnameSection2">
-                    <div className="cnameStreak">Highest Streak <br /> <p>{highestStreak}</p></div>
-                    <div className="inputMid">
-                        <div id="answer">
-                            <input type="button" value="SKIP" className="cnameBtn" onClick={skip} />
-                            <input type="text" aria-label="Your answer" placeholder="select from above" value={answer} className="inputField" readOnly />
-                            <input type="button" value="CLEAR" className="cnameBtn" onClick={() => setPicks([])} />
+                <div className="question">
+                    <section>
+                        <h1 lang="ja" aria-label={shownPrompt.join('')} className={shownPrompt.length > 4 ? 'prompt promptLong' : 'prompt'}>
+                            <Squares chars={shownPrompt} />
+                        </h1>
+                        <p className="meaning">{quest.meaning}</p>
+                        <p>JLPT N{quest.JLPT}</p>
+                        <p className="answerLabel" id="answerLabel">Your answer</p>
+                        <output lang="ja" className="answer" aria-labelledby="answerLabel">
+                            <Squares chars={[...answer]} min={ANSWER_SQUARES} />
+                        </output>
+                    </section>
+                    <section>
+                        <ul className={choices.length > 12 ? 'choices choicesMany' : 'choices'} lang="ja">
+                            {choices.map((item, index) => (
+                                <li key={index}>
+                                    <button type="button" aria-pressed={picks.includes(index)} onClick={() => togglePick(index)}>{item}</button>
+                                </li>
+                            ))}
+                        </ul>
+                        <div className="buttons">
+                            <button type="button" className="btn" onClick={skip}>Skip</button>
+                            <button type="button" className="btn" onClick={() => setPicks([])}>Clear</button>
+                            <button type="button" className="btn btnMain" onClick={checkAnswer}>Check</button>
                         </div>
-                        <input type="button" value="CHECK" className="cnameBtn" onClick={checkAnswer} />
-                    </div>
+                    </section>
+                </div>
+                <div className="scores">
                     {paused
-                        ? <div className="cnameStreak">Words Left <br /> <p>{missed.length}</p></div>
-                        : <div className="cnameStreak">Current Streak <br /> <p>{currentStreak}</p></div>}
-                </section>
+                        ? <div>Words left <b>{missed.length}</b></div>
+                        : <div>Current streak <b>{currentStreak}</b></div>}
+                    <div>Highest streak <b>{highestStreak}</b></div>
+                </div>
             </>}
             <div role="status">
                 {result && (
-                    <span className={"cnameResult " + (result.correct ? 'correct' : 'wrong')}>
-                        <svg viewBox="0 0 24 24" role="img" aria-label={result.correct ? 'Correct' : 'Wrong'}>
-                            <path d={result.correct ? 'M4 13l5 5L20 6' : 'M5 5l14 14M19 5L5 19'} />
-                        </svg>
-                    </span>
+                    <svg className="result" viewBox="0 0 100 100" role="img" aria-label={result.correct ? 'Correct' : 'Wrong'}>
+                        <path d={result.correct ? CIRCLE : CROSS} />
+                    </svg>
                 )}
             </div>
         </main>

@@ -1,6 +1,5 @@
-.cnameFooter {
-    position: relative;
-    bottom: 0;
-    background: #F0F7F4;
-    padding: 1rem;
+footer {
+    background: var(--shade);
+    padding: 20px var(--gutter);
+    font-size: 13px;
 }

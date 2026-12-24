@@ -17,9 +17,9 @@ const quest = {
 
 const click = (name) => userEvent.click(screen.getByRole('button', { name }));
 const tile = (index) => screen.getAllByRole('listitem')[index].firstChild;
-const answer = () => screen.getByLabelText('Your answer').value;
-const streaks = () => ['Highest Streak', 'Current Streak']
-    .map(label => Number(screen.getByText(label).querySelector('p').textContent));
+const answer = () => screen.getByLabelText('Your answer').textContent;
+const streaks = () => ['Highest streak', 'Current streak']
+    .map(label => Number(screen.getByText(label).querySelector('b').textContent));
 
 beforeEach(() => {
     localStorage.clear();
@@ -28,33 +28,33 @@ beforeEach(() => {
 });
 
 test('asks for a level before starting', () => {
-    click('START');
+    click('Start');
     expect(screen.getByRole('alert')).toHaveTextContent('select at least one JLPT level');
     userEvent.click(screen.getByLabelText('N5'));
     expect(screen.queryByRole('alert')).toBeNull();
-    click('START');
+    click('Start');
     expect(fetchQuest).toHaveBeenCalledWith([5], {}, []);
-    expect(screen.getByText('はは')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'はは' })).toBeInTheDocument();
 });
 
 test('counts streaks', () => {
     userEvent.click(screen.getByLabelText('N5'));
-    click('START');
+    click('Start');
     click('母');
-    click('CHECK');
+    click('Check');
     expect(screen.getByLabelText('Correct')).toBeInTheDocument();
     expect(streaks()).toEqual([1, 1]);
     expect(answer()).toBe('');
     click('父');
-    click('CHECK');
+    click('Check');
     expect(screen.getByLabelText('Wrong')).toBeInTheDocument();
     expect(streaks()).toEqual([1, 0]);
 });
 
 test('tiles with the same kana are picked and removed separately', () => {
     userEvent.click(screen.getByLabelText('N5'));
-    userEvent.click(screen.getByLabelText('Solve For Kana'));
-    click('START');
+    userEvent.click(screen.getByLabelText('Solve for kana'));
+    click('Start');
     [10, 0, 1].forEach(index => userEvent.click(tile(index)));
     expect(answer()).toBe('はあは');
     userEvent.click(tile(1));
@@ -65,35 +65,35 @@ test('tiles with the same kana are picked and removed separately', () => {
 
 test('a correct answer does not score while no level is selected', () => {
     userEvent.click(screen.getByLabelText('N5'));
-    click('START');
+    click('Start');
     userEvent.click(screen.getByLabelText('N5'));
     click('母');
-    click('CHECK');
-    click('CHECK');
+    click('Check');
+    click('Check');
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(streaks()).toEqual([0, 0]);
 });
 
 test('shows the skipped answer until the next question', () => {
     userEvent.click(screen.getByLabelText('N5'));
-    click('START');
+    click('Start');
     expect(screen.queryByText(/Skipped/)).toBeNull();
-    click('SKIP');
+    click('Skip');
     expect(screen.getByText(/Skipped/)).toHaveTextContent('Skipped: 母（はは） mother');
     click('母');
-    click('CHECK');
+    click('Check');
     expect(screen.queryByText(/Skipped/)).toBeNull();
 });
 
 test('keeps the highest streak between visits', () => {
     userEvent.click(screen.getByLabelText('N5'));
-    click('START');
+    click('Start');
     click('母');
-    click('CHECK');
+    click('Check');
     cleanup();
     render(<Game />);
     userEvent.click(screen.getByLabelText('N5'));
-    click('START');
+    click('Start');
     expect(streaks()).toEqual([1, 0]);
 });
 
@@ -106,27 +106,27 @@ const dog = {
 const start = () => {
     fetchQuest.mockReturnValue(dog);
     userEvent.click(screen.getByLabelText('N5'));
-    click('START');
+    click('Start');
 };
 const solve = () => {
     click('犬');
-    click('CHECK');
+    click('Check');
 };
 const miss = () => {
     click('太');
-    click('CHECK');
+    click('Check');
 };
 const savedScore = () => JSON.parse(localStorage.getItem('vocab-game.scores'))['犬|いぬ|5'];
 
 test('lists missed words between visits', () => {
     start();
-    click('MISSED WORDS (0)');
+    click('Missed words (0)');
     expect(screen.getByText(/No missed words/)).toBeInTheDocument();
-    click('BACK');
-    click('SKIP');
+    click('Back');
+    click('Skip');
     cleanup();
     render(<Game />);
-    click('MISSED WORDS (1)');
+    click('Missed words (1)');
     expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual(['犬', 'いぬ', 'dog', 'N5']);
 });
 
@@ -134,7 +134,7 @@ test('only a right first try counts as knowing the word', () => {
     start();
     miss();
     expect(savedScore()).toBe(-2);
-    click('CLEAR');
+    click('Clear');
     solve();
     expect(savedScore()).toBe(-2);
     solve();
@@ -145,21 +145,21 @@ test('practice ends when no missed words are left, then the game continues', () 
     start();
     solve();
     miss();
-    click('CLEAR');
+    click('Clear');
     solve();
     expect(streaks()).toEqual([1, 1]);
     const asked = fetchQuest.mock.calls.length;
-    click('MISSED WORDS (1)');
-    click('PRACTICE');
-    expect(screen.getByText('Words Left').querySelector('p')).toHaveTextContent('1');
-    click('SKIP'); // the answer is on screen, so the next one does not count
+    click('Missed words (1)');
+    click('Practice');
+    expect(screen.getByText('Words left').querySelector('b')).toHaveTextContent('1');
+    click('Skip'); // the answer is on screen, so the next one does not count
     solve();
     expect(savedScore()).toBe(-2);
     solve();
     expect(savedScore()).toBe(-1);
     solve();
     expect(screen.getByText(/No missed words/)).toBeInTheDocument();
-    click('BACK');
+    click('Back');
     expect(fetchQuest).toHaveBeenCalledTimes(asked);
     expect(streaks()).toEqual([1, 1]);
 });
@@ -167,12 +167,12 @@ test('practice ends when no missed words are left, then the game continues', () 
 test('practice can be stopped, which restores the mode', () => {
     start();
     miss();
-    click('MISSED WORDS (1)');
-    click('PRACTICE');
-    userEvent.click(screen.getByLabelText('Solve For Kana'));
-    click('STOP PRACTICE');
-    expect(screen.getByLabelText('Solve For Kanji')).toBeChecked();
-    expect(screen.getByText('いぬ')).toBeInTheDocument();
+    click('Missed words (1)');
+    click('Practice');
+    userEvent.click(screen.getByLabelText('Solve for kana'));
+    click('Stop practice');
+    expect(screen.getByLabelText('Solve for kanji')).toBeChecked();
+    expect(screen.getByRole('heading', { name: 'いぬ' })).toBeInTheDocument();
 });
 
 test('the question from before practice counts as just asked', () => {
@@ -180,11 +180,11 @@ test('the question from before practice counts as just asked', () => {
     miss();
     const cat = { ...dog, kanji: '猫', kana: 'ねこ', meaning: 'cat' };
     fetchQuest.mockReturnValue(cat);
-    click('CLEAR');
+    click('Clear');
     solve();
-    click('MISSED WORDS (1)');
-    click('PRACTICE');
-    click('STOP PRACTICE');
-    click('SKIP');
+    click('Missed words (1)');
+    click('Practice');
+    click('Stop practice');
+    click('Skip');
     expect(fetchQuest.mock.calls.at(-1)[2][0]).toMatch(/^猫/);
 });
