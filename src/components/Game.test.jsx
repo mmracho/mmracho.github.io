@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { readdirSync } from 'node:fs';
 import Game from './Game.jsx';
 import speech from '../data/speech.json';
-import { fetchQuest } from '../game/fetchQuest.mjs';
+import { fetchQuest, words } from '../game/fetchQuest.mjs';
 
 vi.mock('../game/fetchQuest.mjs', async (importActual) => ({
     ...await importActual(),
@@ -145,6 +145,34 @@ test('lists missed words between visits', () => {
     render(<Game />);
     click('Missed words (1)');
     expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual(['犬', 'いぬ', 'dog', 'N5']);
+});
+
+test('shows the words mastered and started in each level', () => {
+    const count = () => screen.getByLabelText('N5');
+    const total = words.filter(word => word.JLPT === 5).length;
+    const widths = () => ['.mastered', '.started']
+        .map(part => parseFloat(count().parentElement.querySelector(`.bar ${part}`).style.width));
+    const restart = () => {
+        cleanup();
+        render(<Game />);
+    };
+    expect(count()).toHaveAccessibleDescription(`0 of ${total}`);
+    expect(widths()).toEqual([0, 0]);
+    start();
+    solve();
+    solve();
+    restart();
+    expect(count()).toHaveAccessibleDescription(`0 of ${total}`);
+    expect(widths()[1]).toBeCloseTo(100 / total);
+    click('Start');
+    solve();
+    restart();
+    expect(count()).toHaveAccessibleDescription(`1 of ${total}`);
+    expect(widths()).toEqual([expect.closeTo(100 / total), 0]);
+    click('Start');
+    miss();
+    restart();
+    expect(count()).toHaveAccessibleDescription(`0 of ${total}`);
 });
 
 test('only a right first try counts as knowing the word', () => {

@@ -1,6 +1,6 @@
 import vocab from '../data/vocab.json';
 import radicals from '../data/radicals.json';
-import { getScore, wordId } from './progress.mjs';
+import { getScore, isMastered, wordId } from './progress.mjs';
 
 const HIRAGANA = [...(
     'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん' +
@@ -52,6 +52,20 @@ function missedWords(scores) {
         .filter(id => scores[id] < 0 && wordsById.has(id))
         .map(id => wordsById.get(id))
         .reverse();
+}
+
+// For each level: how many words it has, and how many of them the player has
+// mastered or at least started, meaning asked and scored but not mastered.
+function levelProgress(scores) {
+    const progress = {};
+    for (const level in wordsByLevel) {
+        progress[level] = { total: wordsByLevel[level].length, mastered: 0, started: 0 };
+    }
+    for (const id in scores) {
+        const word = wordsById.get(id);
+        if (word) progress[word.JLPT][isMastered(scores[id]) ? 'mastered' : 'started']++;
+    }
+    return progress;
 }
 
 function toQuest(word) {
@@ -131,4 +145,4 @@ function shuffle(array) {
     return array;
 }
 
-export { fetchQuest, fetchPractice, missedWords, isCorrect, words, radicals };
+export { fetchQuest, fetchPractice, missedWords, levelProgress, isCorrect, words, radicals };

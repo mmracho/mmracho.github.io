@@ -14,6 +14,41 @@ function LevelOptions({ levels, toggleLevel }) {
     );
 }
 
+// The same choice as LevelOptions, with the player's progress in each level.
+function LevelProgress({ levels, toggleLevel, progress }) {
+    return (
+        <fieldset className="levels">
+            <legend>JLPT level and words mastered</legend>
+            {LEVELS.map(level => {
+                const { total, mastered, started } = progress[level];
+                return (
+                    <label key={level} className="level">
+                        <input type="checkbox" aria-label={`N${level}`} aria-describedby={`progress${level}`}
+                            checked={levels.includes(level)} onChange={() => toggleLevel(level)} />
+                        <span className="levelRow">
+                            <span className="levelName">N{level}</span>
+                            <span className="levelProgress">
+                                <span className="levelCount" id={`progress${level}`}>
+                                    <b>{mastered.toLocaleString('en')}</b> <span>of {total.toLocaleString('en')}</span>
+                                </span>
+                                <span className="bar">
+                                    <span className="mastered" style={{ width: `${mastered / total * 100}%` }} />
+                                    <span className="started" style={{ width: `${started / total * 100}%` }} />
+                                </span>
+                            </span>
+                        </span>
+                    </label>
+                );
+            })}
+            <p className="barKey" aria-hidden="true">
+                <span className="mastered">Mastered</span>
+                <span className="started">Started</span>
+                <span>Not yet</span>
+            </p>
+        </fieldset>
+    );
+}
+
 function ModeOptions({ mode, changeMode }) {
     return (
         <fieldset className="options modes">
@@ -48,4 +83,4 @@ function SoundOption({ sound, toggleSound }) {
     );
 }
 
-export { LevelOptions, ModeOptions, SoundOption };
+export { LevelOptions, LevelProgress, ModeOptions, SoundOption };

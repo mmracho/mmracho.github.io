@@ -2,7 +2,7 @@
 //   below 0: missed. The word is on the review list and comes back sooner.
 //   above 0: known. Each point halves how often the word comes up.
 // A miss sets the score to MISSED; each right first try adds a point, so a
-// missed word leaves the list after two of them.
+// missed word leaves the list after two of them. At MAX_SCORE it is mastered.
 const SCORES_KEY = 'vocab-game.scores';
 const STREAK_KEY = 'vocab-game.highestStreak';
 const OPTIONS_KEY = 'vocab-game.options';
@@ -12,6 +12,8 @@ const MAX_SCORE = 3;
 const wordId = ({ kanji, kana, JLPT }) => [kanji, kana, JLPT].join('|');
 
 const getScore = (scores, word) => scores[wordId(word)] ?? 0;
+
+const isMastered = (score) => score >= MAX_SCORE;
 
 // Returns new scores. The latest miss goes last, which is the review list's order.
 function updateScore(scores, word, correct) {
@@ -54,6 +56,6 @@ function loadOptions() {
 const saveOptions = (options) => save(OPTIONS_KEY, options);
 
 export {
-    wordId, getScore, updateScore, loadScores, saveScores,
+    wordId, getScore, isMastered, updateScore, loadScores, saveScores,
     loadHighestStreak, saveHighestStreak, loadOptions, saveOptions,
 };
