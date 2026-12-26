@@ -1,4 +1,4 @@
-import { wordId } from "./javascript/progress.mjs";
+import { wordId } from "../game/progress.mjs";
 
 function MissedWords({ words, onPractice, onClose }) {
     return (

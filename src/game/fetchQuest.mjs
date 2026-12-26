@@ -1,5 +1,5 @@
-import vocab from '../../data/vocab.json';
-import radicals from '../../data/radicals.json';
+import vocab from '../data/vocab.json';
+import radicals from '../data/radicals.json';
 import { getScore, wordId } from './progress.mjs';
 
 const HIRAGANA = [...(
