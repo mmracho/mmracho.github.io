@@ -1,6 +1,8 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readdirSync } from 'node:fs';
 import Game from './Game.jsx';
+import speech from '../data/speech.json';
 import { fetchQuest } from '../game/fetchQuest.mjs';
 
 vi.mock('../game/fetchQuest.mjs', async (importActual) => ({
@@ -22,6 +24,9 @@ const streaks = () => ['Highest streak', 'Current streak']
     .map(label => Number(screen.getByText(label).querySelector('b').textContent));
 
 beforeEach(() => {
+    // jsdom has no sound.
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue();
     localStorage.clear();
     history.replaceState(null, '');
     fetchQuest.mockReset().mockReturnValue(quest);
@@ -317,29 +322,68 @@ test('closing the missed words leaves no extra step in the browser history', asy
 
 describe('reading words aloud', () => {
     const said = () => speechSynthesis.speak.mock.calls.map(([{ text, lang }]) => `${text} ${lang}`);
+    const played = () => play.mock.contexts.map(({ src }) => decodeURIComponent(new URL(src).pathname));
+    const INU = '/audio/犬【いぬ】.mp3';
+    let play;
 
     beforeEach(() => {
         vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(text) { this.text = text; } });
         vi.stubGlobal('speechSynthesis', { speaking: false, pending: false, speak: vi.fn(), cancel: vi.fn(), resume: vi.fn() });
+        play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     });
     afterEach(() => vi.unstubAllGlobals());
 
-    test('after a right answer, and again on request', () => {
+    const answerWord = (word) => {
+        fetchQuest.mockReturnValue({ meaning: 'meaning', JLPT: 5, choiceKanji: [word.kanji], choiceKana: [word.kana], ...word });
+        userEvent.click(screen.getByLabelText('N5'));
+        click('Start');
+        click(word.kanji);
+        click('Check');
+    };
+
+    test('plays the recording after a right answer, and again on request', () => {
         start();
         expect(screen.queryByRole('button', { name: 'Hear last word' })).toBeNull();
         solve();
-        expect(said()).toEqual(['いぬ ja-JP']);
+        expect(played()).toEqual([INU]);
         click('Hear last word');
-        expect(said()).toEqual(['いぬ ja-JP', 'いぬ ja-JP']);
+        expect(played()).toEqual([INU, INU]);
+        expect(said()).toEqual([]);
         expect(speechSynthesis.cancel).not.toHaveBeenCalled();
     });
 
     test('after a skip, but not after a wrong answer', () => {
         start();
         miss();
-        expect(said()).toEqual([]);
+        expect(play).not.toHaveBeenCalled();
         click('Skip');
-        expect(said()).toEqual(['いぬ ja-JP']);
+        expect(played()).toEqual([INU]);
+    });
+
+    test('the device reads kanji when there is no recording', () => {
+        answerWord({ kanji: '大使館', kana: 'たいしかん' });
+        expect(said()).toEqual(['大使館 ja-JP']);
+        expect(play).not.toHaveBeenCalled();
+    });
+
+    test('the device reads kana when it could misread the kanji', () => {
+        answerWord({ kanji: '一人', kana: 'いちにん' });
+        expect(said()).toEqual(['いちにん ja-JP']);
+    });
+
+    test('the device reads the word when the recording does not load', async () => {
+        play.mockRejectedValue(new DOMException('', 'NotSupportedError'));
+        start();
+        solve();
+        await vi.waitFor(() => expect(said()).toEqual(['犬 ja-JP']));
+    });
+
+    test('a recording that is replaced by the next word is not read by the device', async () => {
+        play.mockRejectedValue(new DOMException('', 'AbortError'));
+        start();
+        solve();
+        await act(async () => {});
+        expect(said()).toEqual([]);
     });
 
     test('the reading the player gave, when several are right', () => {
@@ -355,22 +399,24 @@ describe('reading words aloud', () => {
     });
 
     test('only on request while the sound is off, also on the next visit', () => {
+        const soundSwitch = () => screen.getByRole('checkbox', { name: 'Read words aloud' });
+        const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause');
         start();
-        userEvent.click(screen.getByRole('checkbox', { name: 'Read words aloud' }));
-        expect(speechSynthesis.cancel).toHaveBeenCalled();
+        userEvent.click(soundSwitch());
+        expect(pause).toHaveBeenCalled();
         solve();
-        expect(said()).toEqual([]);
+        expect(played()).toEqual([]);
         click('Hear last word');
-        expect(said()).toEqual(['いぬ ja-JP']);
+        expect(played()).toEqual([INU]);
         cleanup();
         render(<Game />);
         click('Start');
-        expect(screen.getByRole('checkbox', { name: 'Read words aloud' })).not.toBeChecked();
+        expect(soundSwitch()).not.toBeChecked();
         solve();
-        expect(said()).toHaveLength(1);
-        userEvent.click(screen.getByRole('checkbox', { name: 'Read words aloud' }));
+        expect(played()).toHaveLength(1);
+        userEvent.click(soundSwitch());
         solve();
-        expect(said()).toHaveLength(2);
+        expect(played()).toHaveLength(2);
     });
 
     test('a new word replaces the one still being read', () => {
@@ -378,14 +424,17 @@ describe('reading words aloud', () => {
         speechSynthesis.speaking = true;
         solve();
         expect(speechSynthesis.cancel).toHaveBeenCalledTimes(1);
-        expect(said()).toEqual(['いぬ ja-JP']);
+        expect(played()).toEqual([INU]);
+    });
+
+    test('the game works on a device without a voice', () => {
+        vi.stubGlobal('speechSynthesis', undefined);
+        answerWord({ kanji: '大使館', kana: 'たいしかん' });
+        expect(streaks()).toEqual([1, 1]);
     });
 });
 
-test('the game works without a voice', () => {
-    start();
-    solve();
-    expect(streaks()).toEqual([1, 1]);
-    expect(screen.queryByRole('button', { name: 'Hear last word' })).toBeNull();
-    expect(screen.queryByLabelText('Read words aloud')).toBeNull();
+test('every recording in the list has its file', () => {
+    const files = new Set(readdirSync('public/audio').map(file => file.normalize('NFC')));
+    expect(speech.recorded.filter(name => !files.has(`${name}.mp3`))).toEqual([]);
 });

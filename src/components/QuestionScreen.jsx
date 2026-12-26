@@ -13,7 +13,7 @@ function QuestionScreen({ game }) {
             <div className="toolbar">
                 <LevelOptions {...game} />
                 <ModeOptions {...game} />
-                {game.canSpeak && <SoundOption {...game} />}
+                <SoundOption {...game} />
                 <div className="buttons">
                     {game.canHearLast && <button type="button" className="btn" onClick={game.hearLast}>Hear last word</button>}
                     {practicing
