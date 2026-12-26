@@ -1,7 +1,7 @@
 # Kanji Vocabulary Game
 Hello there! This is a game for learning Japanese vocabulary and remembering it, by JLPT level. It uses spaced repetition (SRS): a word you know comes back after longer and longer gaps, and a word you miss starts over.
 
-I started it to practice programming and to test my own Japanese vocabulary.
+It started in 2023 as a way for me to practice programming and test my own Japanese vocabulary. It has evolved since then: I now decide what the game should be and review every change, and [Claude](https://claude.com/) does the programming.
 
 **Play it at https://mmracho.github.io/**. It's free, needs no account and works on phones and computers.
 
