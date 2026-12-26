@@ -95,7 +95,9 @@ function QuestionScreen({ game }) {
                 {practicing
                     ? <div>Words left <b>{missed.length}</b></div>
                     : <div>Current streak <b>{game.currentStreak}</b></div>}
-                <div>Highest streak <b>{game.highestStreak}</b></div>
+                {game.inDaily && !practicing
+                    ? <div>Left today <b>{game.daily.due + game.daily.fresh}</b></div>
+                    : <div>Highest streak <b>{game.highestStreak}</b></div>}
             </div>
         </div>
     );

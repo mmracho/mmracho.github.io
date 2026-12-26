@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchPractice, fetchQuest, isCorrect, levelProgress, missedWords } from './fetchQuest.mjs';
 import {
-    loadHighestStreak, loadOptions, loadScores, saveHighestStreak, saveOptions, saveScores, updateScore, wordId,
+    dueWords, fetchDaily, fetchPractice, fetchQuest, isCorrect, levelProgress, missedWords, unseenWords,
+} from './fetchQuest.mjs';
+import {
+    doneToday, isDue, loadDone, loadHighestStreak, loadOptions, loadScores, NEW_PER_DAY,
+    saveDone, saveHighestStreak, saveOptions, saveScores, today, updateScore, wordId,
 } from './progress.mjs';
 import { speak, stopSpeaking } from './speak.mjs';
 
 const NO_LEVEL = "Please select at least one JLPT level.";
 const DOUBLE_TAP = 500; // ms
 const MISSED_WORDS = 'missed words'; // marks the browser history entry of the list and practice
+
+const newLeft = (done) => NEW_PER_DAY - done.started.length;
 
 // The rules of the game: what is on screen and what each button does.
 // The components only draw what this returns.
@@ -26,6 +31,9 @@ function useGame() {
     const [scores, setScores] = useState(loadScores);
     const [revealed, setRevealed] = useState(false); // the answer was wrong: the right one is shown until Next
     const [afterMiss, setAfterMiss] = useState(false); // the question before this one was answered wrong
+    const [inDaily, setInDaily] = useState(false); // playing today's words, not free play
+    const [lastDone, setLastDone] = useState(loadDone); // may be from an earlier day
+    const [, setDay] = useState(today);
     const [failed, setFailed] = useState(false); // the current question no longer counts as known
     const [listOpen, setListOpen] = useState(() => history.state === MISSED_WORDS);
     const [paused, setPaused] = useState(null); // the game to return to while practicing missed words
@@ -47,6 +55,21 @@ function useGame() {
 
     const missed = missedWords(scores);
 
+    // A phone can keep the page open for days: show the new day's words on return.
+    useEffect(() => {
+        const showToday = () => setDay(today());
+        document.addEventListener('visibilitychange', showToday);
+        return () => document.removeEventListener('visibilitychange', showToday);
+    }, []);
+
+    const done = doneToday(lastDone);
+    const daily = {
+        ...done,
+        due: dueWords(levels, scores).length,
+        fresh: Math.min(newLeft(done), unseenWords(levels, scores).length),
+        tomorrow: dueWords(levels, scores, today() + 1).length,
+    };
+
     const showQuestion = (newQuest) => {
         recent.current = [wordId(newQuest), ...recent.current.filter(id => id !== wordId(newQuest))];
         setQuest(newQuest);
@@ -62,9 +85,22 @@ function useGame() {
         saveScores(newScores);
     }
 
-    // Shows a new question and sets the streak, unless no level is selected.
-    // Practice needs no level and leaves the streak alone.
-    const nextQuestion = (streak, newScores = scores) => {
+    // What is done of today's words once the current question has these scores.
+    const doneWith = (newScores) => {
+        const id = wordId(quest);
+        if (!scores[id]) return { ...done, started: [...done.started, id] };
+        const known = isDue(scores, quest) && !isDue(newScores, quest);
+        return known && !done.started.includes(id) ? { ...done, repeated: done.repeated + 1 } : done;
+    }
+
+    // Scores the last question, sets the streak and shows a new question, unless
+    // no level is selected. Practice needs no level and leaves the streak alone.
+    const nextQuestion = (streak, newScores = scores, playDaily = inDaily) => {
+        if (!paused && levels.length === 0) {
+            setNotice(NO_LEVEL);
+            return false;
+        }
+        if (newScores !== scores) changeScores(newScores);
         if (paused) {
             if (missedWords(newScores).length > 0) {
                 showQuestion(fetchPractice(newScores, recent.current));
@@ -72,18 +108,25 @@ function useGame() {
                 stopPractice();
                 setListOpen(true);
             }
-        } else if (levels.length === 0) {
-            setNotice(NO_LEVEL);
-            return false;
-        } else {
-            showQuestion(fetchQuest(levels, newScores, recent.current));
-            setCurrentStreak(streak);
-            if (streak > highestStreak) {
-                setHighestStreak(streak);
-                saveHighestStreak(streak);
-            }
+            return true;
         }
-        if (newScores !== scores) changeScores(newScores);
+        setCurrentStreak(streak);
+        if (streak > highestStreak) {
+            setHighestStreak(streak);
+            saveHighestStreak(streak);
+        }
+        let newQuest;
+        if (playDaily) {
+            const newDone = newScores !== scores ? doneWith(newScores) : done;
+            setLastDone(newDone);
+            saveDone(newDone);
+            newQuest = fetchDaily(levels, newScores, recent.current, newLeft(newDone));
+        } else {
+            newQuest = fetchQuest(levels, newScores, recent.current);
+        }
+        setInDaily(playDaily && newQuest !== null);
+        if (newQuest) showQuestion(newQuest);
+        else setQuest(null); // today's words are done
         return true;
     }
 
@@ -151,8 +194,8 @@ function useGame() {
         lastMiss.current = performance.now();
         setSkipped(quest);
         readAloud(quest);
-        // The last missed word comes straight back, with its answer still on screen.
-        setFailed(paused !== null && missed.length === 1);
+        // The last word left comes straight back, with its answer still on screen.
+        setFailed(recent.current[0] === wordId(quest));
     }
 
     // Leaves a wrong answer, which has been scored already.
@@ -166,6 +209,15 @@ function useGame() {
         setPicks(picks.includes(index) ? picks.filter(i => i !== index) : [...picks, index]);
     }
 
+    const miss = () => {
+        const newScores = updateScore(scores, quest, false);
+        changeScores(newScores);
+        if (inDaily && !paused) {
+            setLastDone(doneWith(newScores));
+            saveDone(doneWith(newScores));
+        }
+    }
+
     const showResult = (correct) => setResult(last => ({ correct, id: (last?.id ?? 0) + 1 }));
 
     const checkAnswer = () => {
@@ -176,7 +228,7 @@ function useGame() {
             showResult(false);
             setRevealed(true);
             readAloud(quest);
-            changeScores(updateScore(scores, quest, false));
+            miss();
             if (!paused) setCurrentStreak(0);
         } else if (nextQuestion(currentStreak + 1, failed ? scores : updateScore(scores, quest, true))) {
             showResult(true);
@@ -191,7 +243,9 @@ function useGame() {
         progress: levelProgress(scores),
         canHearLast: lastWord !== null,
         hearLast: () => speak(lastWord),
-        start: () => nextQuestion(0),
+        inDaily, daily,
+        startDaily: () => nextQuestion(0, scores, true),
+        startFreePlay: () => nextQuestion(0, scores, false),
         openList: () => setListOpen(true),
         closeList: () => setListOpen(false),
         clearPicks: () => setPicks([]),

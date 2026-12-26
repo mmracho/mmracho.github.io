@@ -1,5 +1,9 @@
-import { fetchPractice, fetchQuest, isCorrect, missedWords, words, radicals } from './fetchQuest.mjs';
-import { updateScore, wordId } from './progress.mjs';
+import { fetchDaily, fetchPractice, fetchQuest, isCorrect, missedWords, words, radicals } from './fetchQuest.mjs';
+import { today, updateScore, wordId } from './progress.mjs';
+
+const setDay = (days) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 1 + days, 12) });
+beforeEach(() => setDay(0));
+afterEach(() => vi.useRealTimers());
 
 const count = (chars, char) => [...chars].filter(c => c === char).length;
 
@@ -62,7 +66,10 @@ test('missed words come back sooner, on the selected levels only', () => {
 test('known words come up less often', () => {
     const known = n5.slice(0, n5.length / 2);
     let scores = {};
-    for (let i = 0; i < 5; i++) known.forEach(word => { scores = updateScore(scores, word, true); });
+    for (const day of [0, 1, 4]) {
+        setDay(day);
+        known.forEach(word => { scores = updateScore(scores, word, true); });
+    }
     const knownIds = new Set(known.map(wordId));
     // About 111 of 1000 expected; about 500 if all were equal.
     const asked = ask(1000, () => fetchQuest([5], scores)).filter(id => knownIds.has(id)).length;
@@ -83,4 +90,39 @@ test('a missed word leaves the list after two right answers', () => {
     expect(missedWords(scores)).toHaveLength(1);
     scores = updateScore(scores, n5[0], true);
     expect(missedWords(scores)).toEqual([]);
+});
+
+test('a known word comes back after 1, 3, 7, 14 and then every 30 days', () => {
+    const [word] = n5;
+    let scores = {};
+    let day = 0;
+    for (const gap of [1, 3, 7, 14, 30, 30]) {
+        setDay(day);
+        scores = updateScore(scores, word, true);
+        expect(scores[wordId(word)].due - today()).toBe(gap);
+        setDay(day + gap - 1);
+        expect(updateScore(scores, word, true)).toBe(scores); // too early to count
+        day += gap;
+    }
+    scores = updateScore(scores, word, false);
+    expect(scores[wordId(word)]).toEqual({ score: -2, due: today() });
+});
+
+test("a day starts at the player's midnight", () => {
+    vi.setSystemTime(new Date(2027, 0, 1, 23, 59));
+    const day = today();
+    vi.setSystemTime(new Date(2027, 0, 2, 0, 1));
+    expect(today()).toBe(day + 1);
+});
+
+test("today's words are the due ones on the selected levels, then new ones", () => {
+    const n4 = words.filter(word => word.JLPT === 4);
+    const [a, b] = n5;
+    const scores = missedOnce(a, n4[0]);
+    expect(wordId(fetchDaily([5], scores, [], 10))).toBe(wordId(a));
+    const fresh = fetchDaily([5], scores, [wordId(a)], 10); // a was just asked
+    expect(scores[wordId(fresh)]).toBeUndefined();
+    expect(fresh.JLPT).toBe(5);
+    expect(wordId(fetchDaily([5], scores, [wordId(a)], 0))).toBe(wordId(a));
+    expect(fetchDaily([5], updateScore({}, b, true), [], 0)).toBeNull();
 });
