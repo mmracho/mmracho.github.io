@@ -4,5 +4,5 @@
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "warn"
   },
-  "ignorePatterns": ["build", "docs"]
+  "ignorePatterns": ["build"]
 }
