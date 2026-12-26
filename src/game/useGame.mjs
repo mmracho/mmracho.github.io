@@ -24,11 +24,13 @@ function useGame() {
     const [result, setResult] = useState(null); // { correct, id } of the last check; the id is new for every check
     const [notice, setNotice] = useState('');
     const [scores, setScores] = useState(loadScores);
+    const [revealed, setRevealed] = useState(false); // the answer was wrong: the right one is shown until Next
+    const [afterMiss, setAfterMiss] = useState(false); // the question before this one was answered wrong
     const [failed, setFailed] = useState(false); // the current question no longer counts as known
     const [listOpen, setListOpen] = useState(() => history.state === MISSED_WORDS);
     const [paused, setPaused] = useState(null); // the game to return to while practicing missed words
     const recent = useRef([]); // ids of the words asked, latest first
-    const lastSkip = useRef(-Infinity); // when Skip last worked
+    const lastMiss = useRef(-Infinity); // when Skip, Next or a wrong Check last worked
 
     useEffect(() => {
         if (!result) return;
@@ -50,6 +52,8 @@ function useGame() {
         setQuest(newQuest);
         setPicks([]);
         setSkipped(null);
+        setRevealed(false);
+        setAfterMiss(false);
         setFailed(false);
     }
 
@@ -84,7 +88,7 @@ function useGame() {
     }
 
     const startPractice = () => {
-        setPaused({ quest, mode, failed });
+        setPaused({ quest, mode, picks, revealed });
         setNotice('');
         setListOpen(false);
         showQuestion(fetchPractice(scores, recent.current));
@@ -94,7 +98,8 @@ function useGame() {
         if (paused.quest) showQuestion(paused.quest);
         else setQuest(null);
         setMode(paused.mode);
-        setFailed(paused.failed);
+        setPicks(paused.picks);
+        setRevealed(paused.revealed);
         setPaused(null);
     }
 
@@ -136,15 +141,25 @@ function useGame() {
         setSound(!sound);
     }
 
+    // Skip and Next take the place of a button just tapped, so the second tap of
+    // a double tap would mark the next word as missed, or hide the right answer.
+    const isDoubleTap = () => performance.now() - lastMiss.current < DOUBLE_TAP;
+
     const skip = () => {
-        // The second tap of a double tap would mark the next word as missed.
-        if (performance.now() - lastSkip.current < DOUBLE_TAP) return;
+        if (isDoubleTap()) return;
         if (!nextQuestion(0, updateScore(scores, quest, false))) return;
-        lastSkip.current = performance.now();
+        lastMiss.current = performance.now();
         setSkipped(quest);
         readAloud(quest);
         // The last missed word comes straight back, with its answer still on screen.
         setFailed(paused !== null && missed.length === 1);
+    }
+
+    // Leaves a wrong answer, which has been scored already.
+    const next = () => {
+        if (isDoubleTap() || !nextQuestion(0)) return;
+        lastMiss.current = performance.now();
+        setAfterMiss(true);
     }
 
     const togglePick = (index) => {
@@ -157,9 +172,10 @@ function useGame() {
         // Nothing picked: most likely the second tap of a double tap, on the next question.
         if (picks.length === 0) return;
         if (!isCorrect(quest, mode, answer)) {
-            // Not read aloud: that would give away the answer.
+            lastMiss.current = performance.now();
             showResult(false);
-            setFailed(true);
+            setRevealed(true);
+            readAloud(quest);
             changeScores(updateScore(scores, quest, false));
             if (!paused) setCurrentStreak(0);
         } else if (nextQuestion(currentStreak + 1, failed ? scores : updateScore(scores, quest, true))) {
@@ -170,7 +186,7 @@ function useGame() {
     }
 
     return {
-        mode, levels, sound, quest, picks, choices, answer, currentStreak, highestStreak, skipped, result, notice, missed, listOpen,
+        mode, levels, sound, quest, picks, choices, answer, currentStreak, highestStreak, skipped, revealed, afterMiss, result, notice, missed, listOpen,
         practicing: paused !== null,
         progress: levelProgress(scores),
         canHearLast: lastWord !== null,
@@ -179,7 +195,7 @@ function useGame() {
         openList: () => setListOpen(true),
         closeList: () => setListOpen(false),
         clearPicks: () => setPicks([]),
-        startPractice, stopPractice, toggleLevel, changeMode, toggleSound, togglePick, skip, checkAnswer,
+        startPractice, stopPractice, toggleLevel, changeMode, toggleSound, togglePick, skip, next, checkAnswer,
     };
 }
 

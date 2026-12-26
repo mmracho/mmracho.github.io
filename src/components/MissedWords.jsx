@@ -8,7 +8,7 @@ function MissedWords({ words, onPractice, onClose }) {
                     <h1 tabIndex={-1}>Missed words</h1>
                     <p>{words.length === 0
                         ? 'No missed words. Words you skip or get wrong will show up here.'
-                        : 'A word leaves this list once you get it right twice on the first try.'}</p>
+                        : 'A word leaves this list once you get it right twice.'}</p>
                 </div>
                 <div className="buttons">
                     <button type="button" className="btn" onClick={onClose}>Back</button>

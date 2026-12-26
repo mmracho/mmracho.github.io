@@ -15,7 +15,7 @@ const watchPhone = (onChange) => {
 }
 
 function QuestionScreen({ game }) {
-    const { mode, quest, picks, choices, answer, skipped, missed, practicing } = game;
+    const { mode, quest, picks, choices, answer, skipped, revealed, missed, practicing } = game;
     const prompt = [...(mode === 'kanji' ? quest.kana : quest.kanji)];
 
     // On phones these sit below the question. Moving them here instead of with
@@ -46,6 +46,7 @@ function QuestionScreen({ game }) {
                         <NextWord game={game} />
                     </p>
                 )}
+                {game.afterMiss && <NextWord game={game} />}
             </div>
             <div className="question">
                 <section>
@@ -60,17 +61,32 @@ function QuestionScreen({ game }) {
                     </output>
                 </section>
                 <section>
-                    <ul className={choices.length > 12 ? 'choices choicesMany' : choices.length > 8 ? 'choices choicesSome' : 'choices'} lang="ja">
-                        {choices.map((item, index) => (
-                            <li key={index}>
-                                <button type="button" aria-pressed={picks.includes(index)} onClick={() => game.togglePick(index)}>{item}</button>
-                            </li>
-                        ))}
-                    </ul>
+                    <div className={revealed ? 'tiles tilesRevealed' : 'tiles'}>
+                        <ul className={choices.length > 12 ? 'choices choicesMany' : choices.length > 8 ? 'choices choicesSome' : 'choices'} lang="ja">
+                            {choices.map((item, index) => (
+                                <li key={index}>
+                                    <button type="button" aria-pressed={picks.includes(index)} onClick={() => game.togglePick(index)}>{item}</button>
+                                </li>
+                            ))}
+                        </ul>
+                        {revealed && (
+                            <div className="rightAnswer">
+                                <p>Right answer</p>
+                                <div lang="ja"><Squares chars={[...quest[mode]]} /></div>
+                            </div>
+                        )}
+                    </div>
                     <div className="buttons">
-                        <button type="button" className="btn" onClick={game.skip}>Skip</button>
-                        <button type="button" className="btn" onClick={game.clearPicks}>Clear</button>
-                        <button type="button" className="btn btnMain" onClick={game.checkAnswer}>Check</button>
+                        {!revealed && (
+                            <>
+                                <button type="button" className="btn" onClick={game.skip}>Skip</button>
+                                <button type="button" className="btn" onClick={game.clearPicks}>Clear</button>
+                            </>
+                        )}
+                        {/* One button, so that it keeps the focus when its name changes. */}
+                        <button type="button" className="btn btnMain" onClick={revealed ? game.next : game.checkAnswer}>
+                            {revealed ? 'Next' : 'Check'}
+                        </button>
                     </div>
                 </section>
             </div>

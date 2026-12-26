@@ -23,7 +23,11 @@ const answer = () => screen.getByLabelText('Your answer').textContent;
 const streaks = () => ['Highest streak', 'Current streak']
     .map(label => Number(screen.getByText(label).querySelector('b').textContent));
 
+const realNow = performance.now.bind(performance);
+let timePassed = 0; // ms added to the clock
+
 beforeEach(() => {
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow() + timePassed);
     // jsdom has no sound.
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue();
@@ -55,6 +59,41 @@ test('counts streaks', async () => {
     await click('Check');
     expect(screen.getByLabelText('Wrong')).toBeInTheDocument();
     expect(streaks()).toEqual([1, 0]);
+});
+
+test('a wrong answer shows the right one until Next', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    await start();
+    fetchQuest.mockReturnValue(quest);
+    await miss();
+    expect(answer()).toBe('太');
+    expect(screen.getByText('Right answer').nextSibling).toHaveTextContent('犬');
+    expect(screen.getByText(/Right answer:/).closest('[role="status"]')).toHaveTextContent('Right answer: 犬');
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus();
+    now.mockReturnValue(1200);
+    await click('Next'); // a double tap on Check
+    expect(screen.getByText('Right answer')).toBeInTheDocument();
+    now.mockReturnValue(2000);
+    await click('Next');
+    expect(screen.queryByText('Right answer')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'はは' })).toBeInTheDocument();
+    expect(screen.getByText(/Next word/).closest('[role="status"]')).toHaveTextContent('Next word: はは, mother');
+    now.mockReturnValue(2200);
+    await click('Skip'); // a double tap on Next
+    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.scores')))).toEqual(['犬|いぬ|5']);
+    now.mockRestore();
+});
+
+test('a wrong answer is still shown after practice', async () => {
+    await start();
+    await miss();
+    await click('Missed words (1)');
+    await click('Practice');
+    expect(screen.queryByText('Right answer')).toBeNull();
+    await click('Stop practice');
+    expect(screen.getByText('Right answer')).toBeInTheDocument();
+    expect(answer()).toBe('太');
 });
 
 test('tiles with the same kana are picked and removed separately', async () => {
@@ -132,6 +171,12 @@ const miss = async () => {
     await click('太');
     await click('Check');
 };
+// Next ignores the second tap of a double tap, so let some time pass.
+const next = async () => {
+    timePassed += 1000;
+    await click('Next');
+    timePassed += 1000;
+};
 const savedScore = () => JSON.parse(localStorage.getItem('vocab-game.scores'))['犬|いぬ|5'];
 
 test('lists missed words between visits', async () => {
@@ -188,12 +233,11 @@ test('reaches the other buttons in the order they are shown', async () => {
     vi.unstubAllGlobals();
 });
 
-test('only a right first try counts as knowing the word', async () => {
+test('a missed word is scored once', async () => {
     await start();
     await miss();
     expect(savedScore()).toBe(-2);
-    await click('Clear');
-    await solve();
+    await next();
     expect(savedScore()).toBe(-2);
     await solve();
     expect(savedScore()).toBe(-1);
@@ -201,11 +245,12 @@ test('only a right first try counts as knowing the word', async () => {
 
 test('practice ends when no missed words are left, then the game continues', async () => {
     await start();
+    await miss();
+    await next();
     await solve();
     await miss();
-    await click('Clear');
-    await solve();
-    expect(streaks()).toEqual([1, 1]);
+    await next();
+    expect(streaks()).toEqual([1, 0]);
     const asked = fetchQuest.mock.calls.length;
     await click('Missed words (1)');
     await click('Practice');
@@ -219,7 +264,7 @@ test('practice ends when no missed words are left, then the game continues', asy
     expect(screen.getByText(/No missed words/)).toBeInTheDocument();
     await click('Back');
     expect(fetchQuest).toHaveBeenCalledTimes(asked);
-    expect(streaks()).toEqual([1, 1]);
+    expect(streaks()).toEqual([1, 0]);
 });
 
 test('practice can be stopped, which restores the mode', async () => {
@@ -238,8 +283,7 @@ test('the question from before practice counts as just asked', async () => {
     await miss();
     const cat = { ...dog, kanji: '猫', kana: 'ねこ', meaning: 'cat' };
     fetchQuest.mockReturnValue(cat);
-    await click('Clear');
-    await solve();
+    await next();
     await click('Missed words (1)');
     await click('Practice');
     await click('Stop practice');
@@ -308,15 +352,16 @@ test('every check draws a new mark', async () => {
     await start();
     await miss();
     const mark = screen.getByLabelText('Wrong');
-    await click('Check');
+    await next();
+    await miss();
     expect(screen.getByLabelText('Wrong')).not.toBe(mark);
 });
 
-test('the next word is read aloud after a right answer only', async () => {
+test('the next word is announced after a right answer', async () => {
     await start();
     await miss();
     expect(screen.queryByText(/Next word/)).toBeNull();
-    await click('Clear');
+    await next();
     await solve();
     expect(screen.getByText(/Next word/)).toHaveTextContent('Next word: いぬ, dog');
     expect(screen.getByText(/Next word/).closest('[role="status"]')).toContainElement(screen.getByLabelText('Correct'));
@@ -393,12 +438,14 @@ describe('reading words aloud', () => {
         expect(speechSynthesis.cancel).not.toHaveBeenCalled();
     });
 
-    test('after a skip, but not after a wrong answer', async () => {
+    test('after a wrong answer and after a skip', async () => {
         await start();
         await miss();
-        expect(play).not.toHaveBeenCalled();
-        await click('Skip');
         expect(played()).toEqual([INU]);
+        await next();
+        expect(played()).toEqual([INU]);
+        await click('Skip');
+        expect(played()).toEqual([INU, INU]);
     });
 
     test('the device reads kanji when there is no recording', async () => {

@@ -25,10 +25,10 @@ function StartScreen({ game }) {
             </div>
             <div className="howTo">
                 <h2>How to play</h2>
-                <p>Select boxes to fill in the answer, then press Check to see if you're correct.</p>
+                <p>Select boxes to fill in the answer, then press Check. If it's wrong, you see the right answer.</p>
                 <p>Skipping or switching modes resets your current streak. Your highest streak is saved in this browser.</p>
                 <p>Words you skip or get wrong come back sooner, and you can practice them from Missed words.</p>
-                <p>A word is mastered once you get it right on the first try three times. If you miss it, it takes five.</p>
+                <p>A word is mastered once you get it right three times. If you miss it, it takes five.</p>
             </div>
         </section>
     );
