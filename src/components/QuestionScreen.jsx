@@ -9,7 +9,7 @@ function QuestionScreen({ game }) {
     const prompt = [...(mode === 'kanji' ? quest.kana : quest.kanji)];
 
     return (
-        <>
+        <div className="play">
             <div className="toolbar">
                 <LevelOptions {...game} />
                 <ModeOptions {...game} />
@@ -36,14 +36,14 @@ function QuestionScreen({ game }) {
                         <Squares chars={prompt} />
                     </h1>
                     <p className="meaning">{quest.meaning}</p>
-                    <p>JLPT N{quest.JLPT}</p>
+                    <p className="questLevel">JLPT N{quest.JLPT}</p>
                     <p className="answerLabel" id="answerLabel">Your answer</p>
                     <output lang="ja" className="answer" aria-labelledby="answerLabel">
                         <Squares chars={[...answer]} min={ANSWER_SQUARES} />
                     </output>
                 </section>
                 <section>
-                    <ul className={choices.length > 12 ? 'choices choicesMany' : 'choices'} lang="ja">
+                    <ul className={choices.length > 12 ? 'choices choicesMany' : choices.length > 8 ? 'choices choicesSome' : 'choices'} lang="ja">
                         {choices.map((item, index) => (
                             <li key={index}>
                                 <button type="button" aria-pressed={picks.includes(index)} onClick={() => game.togglePick(index)}>{item}</button>
@@ -63,7 +63,7 @@ function QuestionScreen({ game }) {
                     : <div>Current streak <b>{game.currentStreak}</b></div>}
                 <div>Highest streak <b>{game.highestStreak}</b></div>
             </div>
-        </>
+        </div>
     );
 }
 
