@@ -1,11 +1,18 @@
 import vocab from '../data/vocab.json';
 import radicals from '../data/radicals.json';
+import otherReadings from '../data/readings.json'; // built by scripts/build_readings.py
 import { getScore, isDue, isMastered, today, wordId } from './progress.mjs';
 
 const HIRAGANA = [...(
     'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん' +
     'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽゃゅょっ'
 )];
+// Kana that are easy to mix up: they sound or look alike.
+const CLOSE_KANA = [
+    'かが', 'きぎ', 'くぐ', 'けげ', 'こご', 'さざ', 'しじ', 'すず', 'せぜ', 'そぞ', 'ただ', 'てで', 'とど',
+    'はばぱ', 'ひびぴ', 'ふぶぷ', 'へべぺ', 'ほぼぽ', 'じぢ', 'ずづ', 'つっ', 'やゃ', 'ゆゅ', 'よょ', 'うお', 'いえ',
+    'なに', 'ぬのめ', 'まも', 'みむ', 'らろ', 'りれ', 'るれ', 'われ',
+];
 const DECOYS_PER_KANJI = 3;
 const MISSED_CHANCE = 0.3; // how often a question repeats a missed word, if there is one
 const KNOWN = 3; // from this score on, a word does not get any rarer in free play
@@ -93,7 +100,7 @@ function toQuest(word) {
     return {
         ...word,
         choiceKanji: getChoiceKanji(word.kanji),
-        choiceKana: getChoiceKana(word.kana),
+        choiceKana: getChoiceKana(word),
     };
 }
 
@@ -143,9 +150,35 @@ function similarKanji(kanji) {
     return shuffle(scored).sort((a, b) => b[1] - a[1]).map(([other]) => other);
 }
 
-function getChoiceKana(kana) {
-    const decoys = shuffle(HIRAGANA.filter(char => !kana.includes(char)));
-    return shuffle([...kana, ...decoys.slice(0, kana.length)]);
+// As many decoys as the answer has kana: close ones first, then any others.
+function getChoiceKana({ kanji, kana }) {
+    const others = otherReadings[`${kanji}【${kana}】`] ?? [];
+    const close = closeKana(kana);
+    const rest = HIRAGANA.filter(char => !kana.includes(char) && !close.includes(char));
+    const choices = [...kana];
+    for (const char of [...shuffle(close), ...shuffle(rest)]) {
+        if (choices.length === kana.length * 2) break;
+        if (!others.some(reading => canSpell(reading, [...choices, char]))) choices.push(char);
+    }
+    return shuffle(choices);
+}
+
+// Kana that a player could pick by mistake. Leaving out or adding a long う or a
+// small っ is common too, e.g. しゅじん and しゅうじん.
+function closeKana(kana) {
+    const close = CLOSE_KANA.filter(group => [...group].some(char => kana.includes(char))).join('') +
+        (/[おこそとのほもよろごぞどぼぽょくすつぬふむゆるぐずぶぷゅ]/.test(kana) ? 'う' : '') +
+        (/.[かきくけこさしすせそたちつてとぱぴぷぺぽ]/.test(kana) ? 'っ' : '');
+    return [...new Set(close)].filter(char => !kana.includes(char));
+}
+
+function canSpell(text, tiles) {
+    const left = [...tiles];
+    return [...text].every(char => {
+        const index = left.indexOf(char);
+        if (index >= 0) left.splice(index, 1);
+        return index >= 0;
+    });
 }
 
 // One tile per choice, plus an extra tile for each character the answer repeats.
@@ -167,5 +200,5 @@ function shuffle(array) {
 }
 
 export {
-    fetchQuest, fetchPractice, fetchDaily, missedWords, dueWords, unseenWords, levelProgress, isCorrect, words, radicals,
+    fetchQuest, fetchPractice, fetchDaily, missedWords, dueWords, unseenWords, levelProgress, isCorrect, words, radicals, getChoiceKana, canSpell,
 };
