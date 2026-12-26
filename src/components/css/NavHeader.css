@@ -48,11 +48,16 @@ nav a:hover {
 
 @media screen and (max-width: 760px) {
     header {
-        min-height: 56px;
+        min-height: 48px;
     }
 
     .brand {
         font-size: 16px;
+    }
+
+    .brand span {
+        padding: 2px 8px;
+        font-size: 19px;
     }
 
     nav {

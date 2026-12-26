@@ -214,6 +214,10 @@ h2 {
     margin-bottom: 16px;
 }
 
+.skipped {
+    overflow-wrap: break-word;
+}
+
 .question {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -398,7 +402,7 @@ h2 {
 
 @media screen and (max-width: 760px) {
     main {
-        padding-top: 18px;
+        padding-top: 12px;
         padding-bottom: 18px;
     }
 
@@ -456,14 +460,46 @@ h2 {
         padding: 0 8px;
     }
 
-    .toolbar {
-        gap: 12px 10px;
-        margin-bottom: 16px;
+    /* Phones have little height, so the question comes right after the
+       options: the other toolbar buttons move below it. */
+    .play {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 10px;
     }
 
+    .play > *,
     .toolbar .options,
     .toolbar .buttons {
         flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .toolbar {
+        display: contents;
+    }
+
+    .toolbar .options {
+        margin-bottom: 8px;
+    }
+
+    .toolbar .option span {
+        min-height: 44px;
+    }
+
+    .toolbar .buttons {
+        order: 1;
+        margin: 8px 0 0;
+    }
+
+    .scores {
+        order: 2;
+    }
+
+    .toolbar ~ .notice,
+    .skipped {
+        margin-bottom: 8px;
+        line-height: 1.35;
     }
 
     /* Shares its row with the sound switch. */
@@ -473,10 +509,12 @@ h2 {
 
     .toolbar .sound {
         flex: none;
+        margin-bottom: 8px;
     }
 
     /* Hidden from view only: screen readers still announce it. */
-    .toolbar legend {
+    .toolbar legend,
+    .answerLabel {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -486,48 +524,71 @@ h2 {
 
     .question {
         grid-template-columns: minmax(0, 1fr);
-        gap: 18px;
+        gap: 12px;
     }
 
     .prompt {
-        --size: 68px;
+        --size: 60px;
+        margin-bottom: 4px;
     }
 
-    .promptLong {
-        --size: 52px;
+    .promptLong,
+    .answer {
+        --size: 42px;
+    }
+
+    /* The level follows the meaning on the same line. */
+    .meaning,
+    .questLevel {
+        display: inline;
     }
 
     .meaning {
-        margin-top: 8px;
-        font-size: 20px;
+        margin-right: 10px;
+        font-size: 18px;
     }
 
-    .answerLabel {
-        margin-top: 12px;
+    .questLevel {
+        font-size: 14px;
+        white-space: nowrap;
     }
 
     .answer {
-        --size: 52px;
+        margin-top: 8px;
     }
 
     .choices {
-        gap: 10px;
-        margin-bottom: 18px;
+        gap: 8px;
+        margin-bottom: 6px;
     }
 
     .choices button {
-        height: 62px;
-        font-size: 34px;
+        height: 56px;
+        font-size: 32px;
     }
 
+    .choicesSome,
+    .choicesMany {
+        grid-template-columns: repeat(6, 1fr);
+    }
+
+    .choicesSome button,
     .choicesMany button {
-        height: 52px;
+        height: 50px;
         font-size: 28px;
+    }
+
+    /* Stays in view when a long question doesn't fit the screen. */
+    .question .buttons {
+        position: sticky;
+        bottom: 0;
+        padding: 6px 0;
+        background: var(--page);
     }
 
     .scores {
         gap: 20px;
-        margin-top: 18px;
+        margin-top: 14px;
         font-size: 14px;
     }
 
