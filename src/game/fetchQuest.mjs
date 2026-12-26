@@ -51,11 +51,12 @@ function fetchPractice(scores, recent = []) {
     return toQuest(pickNotRecent(missedWords(scores), recent));
 }
 
-// The next of today's words: first the ones that are due, then new ones.
+// The next of today's words: first the ones that are due, from any level, then
+// new ones from the given levels.
 // newLeft: how many new words may still be asked today.
 // Returns null when today's words are done.
 function fetchDaily(levels, scores, recent = [], newLeft = 0) {
-    const due = dueWords(levels, scores);
+    const due = dueWords(scores);
     const rested = due.filter(word => !recent.slice(0, RECENT).includes(wordId(word)));
     if (rested.length > 0) return toQuest(pickRandom(rested));
     const unseen = newLeft > 0 ? levels.map(level => unseenWords([level], scores)).filter(list => list.length > 0) : [];
@@ -64,7 +65,7 @@ function fetchDaily(levels, scores, recent = [], newLeft = 0) {
 }
 
 const wordsIn = (levels) => levels.flatMap(level => wordsByLevel[level]);
-const dueWords = (levels, scores, day = today()) => wordsIn(levels).filter(word => isDue(scores, word, day));
+const dueWords = (scores, day = today()) => words.filter(word => isDue(scores, word, day));
 const unseenWords = (levels, scores) => wordsIn(levels).filter(word => !scores[wordId(word)]);
 
 // On a short list, only the words asked longest ago are left to choose from.

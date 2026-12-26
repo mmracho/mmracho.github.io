@@ -17,10 +17,10 @@ function LevelOptions({ levels, toggleLevel }) {
 }
 
 // The same choice as LevelOptions, with the player's progress in each level in this mode.
-function LevelProgress({ mode, levels, toggleLevel, progress }) {
+function LevelProgress({ levels, toggleLevel, progress }) {
     return (
         <fieldset className="levels">
-            <legend>JLPT level and words mastered in {mode}</legend>
+            <legend>New words and free play come from</legend>
             {LEVELS.map(level => {
                 const { total, mastered, started } = progress[level];
                 return (
@@ -52,17 +52,18 @@ function LevelProgress({ mode, levels, toggleLevel, progress }) {
     );
 }
 
-function ModeOptions({ mode, changeMode }) {
+// short: shows only the names of the modes.
+function ModeOptions({ mode, changeMode, short = false }) {
     return (
         <fieldset className="options modes">
             <legend>Mode</legend>
             <label className="option">
                 <input type="radio" name="mode" checked={mode === 'kanji'} onChange={() => changeMode('kanji')} />
-                <span>Solve for kanji</span>
+                <span>{short ? 'Kanji' : 'Solve for kanji'}</span>
             </label>
             <label className="option">
                 <input type="radio" name="mode" checked={mode === 'kana'} onChange={() => changeMode('kana')} />
-                <span>Solve for kana</span>
+                <span>{short ? 'Kana' : 'Solve for kana'}</span>
             </label>
         </fieldset>
     );

@@ -16,6 +16,7 @@ const watchPhone = (onChange) => {
 
 function QuestionScreen({ game }) {
     const { mode, quest, picks, choices, answer, skipped, revealed, missed, practicing } = game;
+    const playingDaily = game.inDaily && !practicing;
     const prompt = [...(mode === 'kanji' ? quest.kana : quest.kanji)];
 
     // On phones these sit below the question. Moving them here instead of with
@@ -23,6 +24,7 @@ function QuestionScreen({ game }) {
     const onPhone = useSyncExternalStore(watchPhone, isPhone);
     const moreButtons = (
         <div className="buttons">
+            {!practicing && !playingDaily && <button type="button" className="btn" onClick={game.stop}>Stop</button>}
             {game.canHearLast && <button type="button" className="btn" onClick={game.hearLast}>Hear last word</button>}
             {practicing
                 ? <button type="button" className="btn" onClick={game.stopPractice}>Stop practice</button>
@@ -33,9 +35,18 @@ function QuestionScreen({ game }) {
     return (
         <div className="play">
             <div className="toolbar">
-                <LevelOptions {...game} />
-                {/* Practice is about the words missed in this mode. */}
-                {!practicing && <ModeOptions {...game} />}
+                {playingDaily ? (
+                    <>
+                        <button type="button" className="btn stop" onClick={game.stop}>Stop</button>
+                        <p className="left">Today in {mode}: <b>{game.daily.due + game.daily.fresh} left</b></p>
+                    </>
+                ) : (
+                    <>
+                        <LevelOptions {...game} />
+                        {/* Practice is about the words missed in this mode. */}
+                        {!practicing && <ModeOptions {...game} />}
+                    </>
+                )}
                 <SoundOption {...game} />
                 {!onPhone && moreButtons}
             </div>
@@ -96,9 +107,7 @@ function QuestionScreen({ game }) {
                 {practicing
                     ? <div>Words left <b>{missed.length}</b></div>
                     : <div>Current streak <b>{game.currentStreak}</b></div>}
-                {game.inDaily && !practicing
-                    ? <div>Left today <b>{game.daily.due + game.daily.fresh}</b></div>
-                    : <div>Highest streak <b>{game.highestStreak}</b></div>}
+                {!playingDaily && <div>Highest streak <b>{game.highestStreak}</b></div>}
             </div>
         </div>
     );
