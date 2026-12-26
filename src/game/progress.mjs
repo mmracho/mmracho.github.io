@@ -1,13 +1,16 @@
 // What the player knows, saved in this browser: a score per word, and the day
-// it is due to be asked again (see today).
+// it is due to be asked again (see today). Each mode (the side being solved,
+// 'kanji' or 'kana') has its own, because knowing one says little about the other.
 //   below 0: missed. The word is on the review list and stays due.
 //   1 to 5: how many times in a row the player knew it when it was due.
 //     Each time it comes back after a longer gap. At MASTERED it is mastered.
 // A miss sets the score to MISSED. Two right answers take the word off the
 // review list, and it starts again from 1.
-const WORDS_KEY = 'vocab-game.words';
+const wordsKey = (mode) => `vocab-game.words.${mode}`;
+const dailyKey = (mode) => `vocab-game.daily.${mode}`;
+const SHARED_WORDS_KEY = 'vocab-game.words'; // from before each mode had its own
+const SHARED_DAILY_KEY = 'vocab-game.daily';
 const OLD_SCORES_KEY = 'vocab-game.scores'; // from before words had a day; see fromOldScores
-const DAILY_KEY = 'vocab-game.daily';
 const STREAK_KEY = 'vocab-game.highestStreak';
 const OPTIONS_KEY = 'vocab-game.options';
 const MISSED = -2;
@@ -72,14 +75,22 @@ function save(key, value) {
     } catch { }
 }
 
-const loadScores = () => load(WORDS_KEY) ?? fromOldScores(load(OLD_SCORES_KEY) ?? {});
-const saveScores = (scores) => save(WORDS_KEY, scores);
+// Both modes start from the progress they shared before.
+function loadScores(mode) {
+    const saved = load(wordsKey(mode));
+    if (saved) return saved;
+    const scores = load(SHARED_WORDS_KEY) ?? fromOldScores(load(OLD_SCORES_KEY) ?? {});
+    // Saved right away, as fromOldScores would set later days on the next visit.
+    saveScores(mode, scores);
+    return scores;
+}
+const saveScores = (mode, scores) => save(wordsKey(mode), scores);
 
 // What was done of today's words. started: ids of the new words asked;
 // repeated: how many other words were asked until known.
-const loadDone = () => doneToday(load(DAILY_KEY));
+const loadDone = (mode) => doneToday(load(dailyKey(mode)) ?? load(SHARED_DAILY_KEY));
 const doneToday = (done) => done?.day === today() ? done : { day: today(), started: [], repeated: 0 };
-const saveDone = (done) => save(DAILY_KEY, done);
+const saveDone = (mode, done) => save(dailyKey(mode), done);
 
 const loadHighestStreak = () => Number(load(STREAK_KEY)) || 0;
 const saveHighestStreak = (streak) => save(STREAK_KEY, streak);

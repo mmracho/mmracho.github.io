@@ -83,7 +83,7 @@ test('a wrong answer shows the right one until Next', async () => {
     expect(screen.getByText(/Next word/).closest('[role="status"]')).toHaveTextContent('Next word: はは, mother');
     now.mockReturnValue(2200);
     await click('Skip'); // a double tap on Next
-    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.words')))).toEqual(['犬|いぬ|5']);
+    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.words.kanji')))).toEqual(['犬|いぬ|5']);
     now.mockRestore();
 });
 
@@ -129,7 +129,7 @@ test('a double tap on Check does not count against the next word', async () => {
     await click('Check');
     expect(streaks()).toEqual([1, 1]);
     expect(screen.getByLabelText('Correct')).toBeInTheDocument();
-    expect(Object.values(JSON.parse(localStorage.getItem('vocab-game.words')))).toEqual([{ score: 1, due: today() + 1 }]);
+    expect(Object.values(JSON.parse(localStorage.getItem('vocab-game.words.kanji')))).toEqual([{ score: 1, due: today() + 1 }]);
 });
 
 test('shows the skipped answer until the next question', async () => {
@@ -182,7 +182,7 @@ const next = async () => {
     await click('Next');
     timePassed += 1000;
 };
-const savedScore = () => JSON.parse(localStorage.getItem('vocab-game.words'))['犬|いぬ|5'].score;
+const savedScore = () => JSON.parse(localStorage.getItem('vocab-game.words.kanji'))['犬|いぬ|5'].score;
 
 test('lists missed words between visits', async () => {
     await start();
@@ -274,12 +274,12 @@ test('practice ends when no missed words are left, then the game continues', asy
     expect(streaks()).toEqual([1, 0]);
 });
 
-test('practice can be stopped, which restores the mode', async () => {
+test('practice can be stopped and keeps to one mode', async () => {
     await start();
     await miss();
     await click('Missed words (1)');
     await click('Practice');
-    await userEvent.click(screen.getByLabelText('Solve for kana'));
+    expect(screen.queryByLabelText('Solve for kana')).toBeNull();
     await click('Stop practice');
     expect(screen.getByLabelText('Solve for kanji')).toBeChecked();
     expect(screen.getByRole('heading', { name: 'いぬ' })).toBeInTheDocument();
@@ -306,10 +306,10 @@ test('a double tap on Skip does not count against the next word', async () => {
     now.mockReturnValue(1200);
     await click('Skip');
     expect(screen.getByRole('button', { name: 'Missed words (1)' })).toBeInTheDocument();
-    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.words')))).toEqual(['犬|いぬ|5']);
+    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.words.kanji')))).toEqual(['犬|いぬ|5']);
     now.mockReturnValue(1600);
     await click('Skip');
-    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.words')))).toHaveLength(2);
+    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.words.kanji')))).toHaveLength(2);
     now.mockRestore();
 });
 
@@ -333,18 +333,6 @@ test('keeps the chosen levels and mode between visits', async () => {
     render(<Game />);
     expect(['N5', 'N4', 'N3'].map(name => screen.getByLabelText(name).checked)).toEqual([true, false, true]);
     expect(screen.getByLabelText('Solve for kana')).toBeChecked();
-});
-
-test('a mode chosen while practicing is not kept', async () => {
-    await start();
-    await miss();
-    await click('Missed words (1)');
-    await click('Practice');
-    await userEvent.click(screen.getByLabelText('Solve for kana'));
-    cleanup();
-    render(<Game />);
-    await click('Back');
-    expect(screen.getByLabelText('Solve for kanji')).toBeChecked();
 });
 
 test.each(['{', '5', '{"levels":"5","mode":1}', '{"levels":[9,"5"]}'])('starts afresh from unreadable options: %s', (saved) => {
@@ -535,7 +523,7 @@ test('every recording in the list has its file', () => {
 });
 
 describe("today's words", () => {
-    const box = () => screen.getByRole('heading', { name: /^(Today|Done for today)$/ }).parentElement;
+    const box = () => screen.getByRole('heading', { name: /^(Today|Done for today) in/ }).parentElement;
     // Answers the question on screen, for any word.
     const solveAny = async () => {
         const kana = screen.getByRole('heading', { level: 1 }).getAttribute('aria-label');
@@ -574,8 +562,8 @@ describe("today's words", () => {
     });
 
     test('counts repeated words, and free play leaves known words where they are', async () => {
-        localStorage.setItem('vocab-game.words', JSON.stringify({ '犬|いぬ|5': { score: 2, due: today() } }));
-        localStorage.setItem('vocab-game.daily', JSON.stringify({ day: today(), started: Array(5).fill('x'), repeated: 0 }));
+        localStorage.setItem('vocab-game.words.kanji', JSON.stringify({ '犬|いぬ|5': { score: 2, due: today() } }));
+        localStorage.setItem('vocab-game.daily.kanji', JSON.stringify({ day: today(), started: Array(5).fill('x'), repeated: 0 }));
         cleanup();
         render(<Game />);
         await userEvent.click(screen.getByLabelText('N5'));
@@ -594,9 +582,54 @@ describe("today's words", () => {
 });
 
 test('keeps the progress from before words had a day', async () => {
+    localStorage.clear();
     localStorage.setItem('vocab-game.scores', JSON.stringify({ '犬|いぬ|5': 3, '山|やま|5': 0, '水|みず|5': -1 }));
     cleanup();
     render(<Game />);
     expect(screen.getByLabelText('N5')).toHaveAccessibleDescription(/^1 of .* 2 started$/);
     expect(screen.getByRole('button', { name: 'Missed words (1)' })).toBeInTheDocument();
+});
+
+test('kanji and kana are scored separately', async () => {
+    const saved = (mode) => JSON.parse(localStorage.getItem(`vocab-game.words.${mode}`))['犬|いぬ|5'];
+    const box = () => screen.getByRole('heading', { name: /^(Today|Done for today) in/ }).parentElement;
+    await start();
+    await miss();
+    expect(screen.getByRole('button', { name: 'Missed words (1)' })).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Solve for kana'));
+    expect(fetchQuest.mock.calls.at(-1)[1]).toEqual({});
+    expect(screen.getByRole('button', { name: 'Missed words (0)' })).toBeInTheDocument();
+    await click('い');
+    await click('ぬ');
+    await click('Check');
+    expect(saved('kana').score).toBe(1);
+    expect(saved('kanji').score).toBe(-2);
+    cleanup();
+    render(<Game />);
+    expect(box()).toHaveTextContent('Today in kana0 to repeat 5 new');
+    await userEvent.click(screen.getByLabelText('Solve for kanji'));
+    expect(box()).toHaveTextContent('Today in kanji1 to repeat 5 new');
+});
+
+test('both modes start from the progress they shared before', async () => {
+    const dogScore = { '犬|いぬ|5': { score: 5, due: today() } };
+    localStorage.clear();
+    localStorage.setItem('vocab-game.words', JSON.stringify(dogScore));
+    cleanup();
+    render(<Game />);
+    for (const mode of ['kanji', 'kana']) {
+        await userEvent.click(screen.getByLabelText(`Solve for ${mode}`));
+        expect(screen.getByLabelText('N5')).toHaveAccessibleDescription(/^1 of/);
+        expect(JSON.parse(localStorage.getItem(`vocab-game.words.${mode}`))).toEqual(dogScore);
+    }
+});
+
+test("switching mode in today's words continues with the other mode's", async () => {
+    localStorage.setItem('vocab-game.daily.kana', JSON.stringify({ day: today(), started: Array(5).fill('x'), repeated: 0 }));
+    cleanup();
+    render(<Game />);
+    await userEvent.click(screen.getByLabelText('N5'));
+    await click('Start today’s words');
+    await userEvent.click(screen.getByLabelText('Solve for kana'));
+    expect(screen.getByRole('heading', { name: 'Done for today in kana' })).toBeInTheDocument();
 });

@@ -1,14 +1,14 @@
 import { wordId } from "../game/progress.mjs";
 
-function MissedWords({ words, onPractice, onClose }) {
+function MissedWords({ mode, words, onPractice, onClose }) {
     return (
         <section>
             <div className="missedHead">
                 <div>
                     <h1 tabIndex={-1}>Missed words</h1>
                     <p>{words.length === 0
-                        ? 'No missed words. Words you skip or get wrong will show up here.'
-                        : 'A word leaves this list once you get it right twice.'}</p>
+                        ? `No missed words. Words you skip or get wrong when you solve for ${mode} will show up here.`
+                        : `Words you missed when solving for ${mode}. A word leaves this list once you get it right twice.`}</p>
                 </div>
                 <div className="buttons">
                     <button type="button" className="btn" onClick={onClose}>Back</button>
