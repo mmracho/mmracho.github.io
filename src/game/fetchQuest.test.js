@@ -71,7 +71,7 @@ test('known words come up less often', () => {
     let scores = {};
     for (const day of [0, 1, 4]) {
         setDay(day);
-        known.forEach(word => { scores = updateScore(scores, word, true); });
+        known.forEach(word => { scores = updateScore(scores, word, true, true); });
     }
     const knownIds = new Set(known.map(wordId));
     // About 111 of 1000 expected; about 500 if all were equal.
@@ -101,14 +101,24 @@ test('a known word comes back after 1, 3, 7, 14 and then every 30 days', () => {
     let day = 0;
     for (const gap of [1, 3, 7, 14, 30, 30]) {
         setDay(day);
-        scores = updateScore(scores, word, true);
+        scores = updateScore(scores, word, true, true);
         expect(scores[wordId(word)].due - today()).toBe(gap);
         setDay(day + gap - 1);
-        expect(updateScore(scores, word, true)).toBe(scores); // too early to count
+        expect(updateScore(scores, word, true, true)).toBe(scores); // too early to count
         day += gap;
     }
-    scores = updateScore(scores, word, false);
+    scores = updateScore(scores, word, false, true);
     expect(scores[wordId(word)]).toEqual({ score: -2, due: today() });
+});
+
+test('free play adds no words for today and starts only the ones missed', () => {
+    const [word] = n5;
+    expect(updateScore({}, word, true)).toEqual({});
+    const missed = updateScore({}, word, false);
+    expect(missed[wordId(word)]).toEqual({ score: -2, due: today() + 1 });
+    // Practicing it works right away.
+    const known = updateScore(updateScore(missed, word, true), word, true);
+    expect(known[wordId(word)]).toEqual({ score: 1, due: today() + 1 });
 });
 
 test("a day starts at the player's midnight", () => {
@@ -118,16 +128,18 @@ test("a day starts at the player's midnight", () => {
     expect(today()).toBe(day + 1);
 });
 
-test("today's words are the due ones on the selected levels, then new ones", () => {
+test("today's words are the due ones from every level, then new ones from the selected levels", () => {
     const n4 = words.filter(word => word.JLPT === 4);
     const [a, b] = n5;
-    const scores = missedOnce(a, n4[0]);
+    const missedToday = (scores, word) => updateScore(scores, word, false, true);
+    expect(wordId(fetchDaily([5], missedToday({}, n4[0]), [], 10))).toBe(wordId(n4[0]));
+    const scores = missedToday({}, a);
     expect(wordId(fetchDaily([5], scores, [], 10))).toBe(wordId(a));
     const fresh = fetchDaily([5], scores, [wordId(a)], 10); // a was just asked
     expect(scores[wordId(fresh)]).toBeUndefined();
     expect(fresh.JLPT).toBe(5);
     expect(wordId(fetchDaily([5], scores, [wordId(a)], 0))).toBe(wordId(a));
-    expect(fetchDaily([5], updateScore({}, b, true), [], 0)).toBeNull();
+    expect(fetchDaily([5], updateScore({}, b, true, true), [], 0)).toBeNull();
 });
 
 test('kana tiles include close ones, e.g. か and が', () => {

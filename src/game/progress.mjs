@@ -1,7 +1,7 @@
 // What the player knows, saved in this browser: a score per word, and the day
 // it is due to be asked again (see today). Each mode (the side being solved,
 // 'kanji' or 'kana') has its own, because knowing one says little about the other.
-//   below 0: missed. The word is on the review list and stays due.
+//   below 0: missed. The word is on the review list.
 //   1 to 5: how many times in a row the player knew it when it was due.
 //     Each time it comes back after a longer gap. At MASTERED it is mastered.
 // A miss sets the score to MISSED. Two right answers take the word off the
@@ -33,14 +33,21 @@ const isMastered = ({ score }) => score >= MASTERED;
 const isDue = (scores, word, day = today()) => scores[wordId(word)]?.due <= day;
 
 // Returns new scores. The latest miss goes last, which is the review list's order.
-function updateScore(scores, word, correct) {
+// inDaily: asked as one of today's words. Outside of those, a word missed is due
+// tomorrow, so that today's words stay done, and a new word is not started by
+// knowing it, so that there are not more than NEW_PER_DAY to repeat.
+function updateScore(scores, word, correct, inDaily = false) {
     const id = wordId(word);
     const { [id]: saved, ...others } = scores;
-    if (!correct) return { ...others, [id]: { score: MISSED, due: today() } };
+    if (!correct) {
+        const due = inDaily || isDue(scores, word) ? today() : today() + 1;
+        return { ...others, [id]: { score: MISSED, due } };
+    }
+    if (!saved && !inDaily) return scores;
     // Known again before it was due: too early to tell if it will be remembered for longer.
-    if (saved && !isDue(scores, word)) return scores;
+    if (saved?.score > 0 && !isDue(scores, word)) return scores;
     let score = Math.min((saved?.score ?? 0) + 1, MASTERED);
-    if (score < 0) return { ...scores, [id]: { score, due: today() } };
+    if (score < 0) return { ...scores, [id]: { ...saved, score } };
     score ||= 1;
     return { ...scores, [id]: { score, due: today() + GAPS[score - 1] } };
 }

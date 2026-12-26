@@ -65,9 +65,10 @@ function useGame() {
     const done = doneToday(allDone[mode]);
     const daily = {
         ...done,
-        due: dueWords(levels, scores).length,
+        due: dueWords(scores).length,
         fresh: Math.min(newLeft(done), unseenWords(levels, scores).length),
-        tomorrow: dueWords(levels, scores, today() + 1).length,
+        newLeft: newLeft(done),
+        tomorrow: dueWords(scores, today() + 1).length,
     };
 
     const showQuestion = (newQuest) => {
@@ -90,6 +91,8 @@ function useGame() {
         saveDone(mode, newDone);
     }
 
+    const scoreWith = (correct) => updateScore(scores, quest, correct, inDaily && !paused);
+
     // What is done of today's words once the current question has these scores.
     const doneWith = (newScores) => {
         const id = wordId(quest);
@@ -98,11 +101,13 @@ function useGame() {
         return known && !done.started.includes(id) ? { ...done, repeated: done.repeated + 1 } : done;
     }
 
-    // Sets the streak and shows a new question, unless no level is selected.
-    // Practice needs no level and leaves the streak alone.
+    // Sets the streak and shows a new question, unless there is none without
+    // selecting a level. Practice leaves the streak alone.
     // newScores: the scores of this mode after the last question.
+    // newMode: only for free play.
     const nextQuestion = (streak, { newScores = scores, playDaily = inDaily, newMode = mode } = {}) => {
-        if (!paused && levels.length === 0) {
+        const needsLevel = !paused && (playDaily ? !inDaily && daily.due === 0 : true);
+        if (needsLevel && levels.length === 0) {
             setNotice(NO_LEVEL);
             return false;
         }
@@ -121,14 +126,13 @@ function useGame() {
             setHighestStreak(streak);
             saveHighestStreak(streak);
         }
-        const nextScores = newMode === mode ? newScores : allScores[newMode];
         let newQuest;
         if (playDaily) {
-            const newDone = newScores !== scores ? doneWith(newScores) : doneToday(allDone[newMode]);
+            const newDone = newScores !== scores ? doneWith(newScores) : done;
             if (newScores !== scores) changeDone(newDone);
-            newQuest = fetchDaily(levels, nextScores, recent.current, newLeft(newDone));
+            newQuest = fetchDaily(levels, newScores, recent.current, newLeft(newDone));
         } else {
-            newQuest = fetchQuest(levels, nextScores, recent.current);
+            newQuest = fetchQuest(levels, newMode === mode ? newScores : allScores[newMode], recent.current);
         }
         setMode(newMode);
         setInDaily(playDaily && newQuest !== null);
@@ -150,6 +154,14 @@ function useGame() {
         setPicks(paused.picks);
         setRevealed(paused.revealed);
         setPaused(null);
+    }
+
+    // Back to the start screen. The question on screen does not count.
+    const stop = () => {
+        setQuest(null);
+        setInDaily(false);
+        setNotice('');
+        setResult(null);
     }
 
     // The list and practice share one step in the browser history, so the
@@ -197,7 +209,7 @@ function useGame() {
 
     const skip = () => {
         if (isDoubleTap()) return;
-        if (!nextQuestion(0, { newScores: updateScore(scores, quest, false) })) return;
+        if (!nextQuestion(0, { newScores: scoreWith(false) })) return;
         lastMiss.current = performance.now();
         setSkipped(quest);
         readAloud(quest);
@@ -217,7 +229,7 @@ function useGame() {
     }
 
     const miss = () => {
-        const newScores = updateScore(scores, quest, false);
+        const newScores = scoreWith(false);
         changeScores(newScores);
         if (inDaily && !paused) changeDone(doneWith(newScores));
     }
@@ -234,7 +246,7 @@ function useGame() {
             readAloud(quest);
             miss();
             if (!paused) setCurrentStreak(0);
-        } else if (nextQuestion(currentStreak + 1, { newScores: failed ? scores : updateScore(scores, quest, true) })) {
+        } else if (nextQuestion(currentStreak + 1, { newScores: failed ? scores : scoreWith(true) })) {
             showResult(true);
             // Some words have several right readings: read the one the player gave.
             readAloud(mode === 'kana' ? { ...quest, kana: answer } : quest);
@@ -253,7 +265,7 @@ function useGame() {
         openList: () => setListOpen(true),
         closeList: () => setListOpen(false),
         clearPicks: () => setPicks([]),
-        startPractice, stopPractice, toggleLevel, changeMode, toggleSound, togglePick, skip, next, checkAnswer,
+        stop, startPractice, stopPractice, toggleLevel, changeMode, toggleSound, togglePick, skip, next, checkAnswer,
     };
 }
 

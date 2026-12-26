@@ -8,11 +8,11 @@ It started in 2023 as a way for me to practice programming and test my own Japan
 ## How it works
 - **Words:** about 7,300 words written with kanji, from JLPT N5 to N1.
 - **Two modes:** you see the meaning and the kana and build the kanji, or see the meaning and the kanji and build the kana. You answer by picking tiles. The wrong kanji tiles look similar to the right ones, and the wrong kana tiles sound similar, like か and が.
-- **Today's words:** the words that are due, plus up to 5 new ones. Then you're done for the day.
+- **Today's words:** the words that are due, from every level, plus up to 5 new ones from the levels you select. Then you're done for the day.
 - **Schedule:** a word you know comes back after 1 day, then after 3, 7, 14 and 30 days. If you miss it, it starts again.
 - **Mastered:** a word is mastered once you get it right 5 times in a row when it is due, which takes at least 25 days. The start screen shows how many you have mastered in each level.
 - **Missed words:** words you skip or get wrong go on a list you can practice. A word leaves it once you get it right twice.
-- **Free play:** any word from your levels, for as long as you like.
+- **Free play:** any word from the levels you select, for as long as you like. It adds no new words to repeat, except the ones you miss.
 - **Sound:** each word is read aloud after you answer or skip it. You can turn this off.
 - **Dark mode:** follows your device's setting. To always have it light or dark, choose so under Theme on the start screen.
 
