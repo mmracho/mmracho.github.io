@@ -13,9 +13,12 @@ function QuestionScreen({ game }) {
             <div className="toolbar">
                 <LevelOptions {...game} />
                 <ModeOptions {...game} />
-                {practicing
-                    ? <button type="button" className="btn" onClick={game.stopPractice}>Stop practice</button>
-                    : <button type="button" className="btn" onClick={game.openList}>Missed words ({missed.length})</button>}
+                <div className="buttons">
+                    {game.canHearLast && <button type="button" className="btn" onClick={game.hearLast}>Hear last word</button>}
+                    {practicing
+                        ? <button type="button" className="btn" onClick={game.stopPractice}>Stop practice</button>
+                        : <button type="button" className="btn" onClick={game.openList}>Missed words ({missed.length})</button>}
+                </div>
             </div>
             {game.notice && <p role="alert" className="notice">{game.notice}</p>}
             <div role="status">

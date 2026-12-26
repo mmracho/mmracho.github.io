@@ -314,3 +314,58 @@ test('closing the missed words leaves no extra step in the browser history', asy
     expect(screen.getByRole('heading', { name: 'Welcome!' })).toBeInTheDocument();
     expect(history.length).toBeLessThanOrEqual(steps + 1);
 });
+
+describe('reading words aloud', () => {
+    const said = () => speechSynthesis.speak.mock.calls.map(([{ text, lang }]) => `${text} ${lang}`);
+
+    beforeEach(() => {
+        vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(text) { this.text = text; } });
+        vi.stubGlobal('speechSynthesis', { speaking: false, pending: false, speak: vi.fn(), cancel: vi.fn(), resume: vi.fn() });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    test('after a right answer, and again on request', () => {
+        start();
+        expect(screen.queryByRole('button', { name: 'Hear last word' })).toBeNull();
+        solve();
+        expect(said()).toEqual(['いぬ ja-JP']);
+        click('Hear last word');
+        expect(said()).toEqual(['いぬ ja-JP', 'いぬ ja-JP']);
+        expect(speechSynthesis.cancel).not.toHaveBeenCalled();
+    });
+
+    test('after a skip, but not after a wrong answer', () => {
+        start();
+        miss();
+        expect(said()).toEqual([]);
+        click('Skip');
+        expect(said()).toEqual(['いぬ ja-JP']);
+    });
+
+    test('the reading the player gave, when several are right', () => {
+        fetchQuest.mockReturnValue({
+            kanji: '私', kana: 'わたし', meaning: 'I, me', JLPT: 5, choiceKanji: ['私'], choiceKana: ['わたくし'],
+        });
+        userEvent.click(screen.getByLabelText('N5'));
+        userEvent.click(screen.getByLabelText('Solve for kana'));
+        click('Start');
+        click('わたくし');
+        click('Check');
+        expect(said()).toEqual(['わたくし ja-JP']);
+    });
+
+    test('a new word replaces the one still being read', () => {
+        start();
+        speechSynthesis.speaking = true;
+        solve();
+        expect(speechSynthesis.cancel).toHaveBeenCalledTimes(1);
+        expect(said()).toEqual(['いぬ ja-JP']);
+    });
+});
+
+test('the game works without a voice', () => {
+    start();
+    solve();
+    expect(streaks()).toEqual([1, 1]);
+    expect(screen.queryByRole('button', { name: 'Hear last word' })).toBeNull();
+});
