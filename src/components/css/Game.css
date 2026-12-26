@@ -196,7 +196,7 @@ h2 {
     margin-bottom: 28px;
 }
 
-.toolbar .btn {
+.toolbar .buttons {
     margin-left: auto;
 }
 
@@ -451,7 +451,8 @@ h2 {
         margin-bottom: 16px;
     }
 
-    .toolbar .options {
+    .toolbar .options,
+    .toolbar .buttons {
         flex: 1 1 100%;
     }
 

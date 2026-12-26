@@ -3,6 +3,7 @@ import { fetchPractice, fetchQuest, isCorrect, missedWords } from './fetchQuest.
 import {
     loadHighestStreak, loadOptions, loadScores, saveHighestStreak, saveOptions, saveScores, updateScore, wordId,
 } from './progress.mjs';
+import { canSpeak, speak } from './speak.mjs';
 
 const NO_LEVEL = "Please select at least one JLPT level.";
 const DOUBLE_TAP = 500; // ms
@@ -18,6 +19,7 @@ function useGame() {
     const [currentStreak, setCurrentStreak] = useState(0);
     const [highestStreak, setHighestStreak] = useState(loadHighestStreak);
     const [skipped, setSkipped] = useState(null); // the question just skipped
+    const [lastWord, setLastWord] = useState(null); // the word last read aloud, in kana
     const [result, setResult] = useState(null); // { correct, id } of the last check; the id is new for every check
     const [notice, setNotice] = useState('');
     const [scores, setScores] = useState(loadScores);
@@ -123,12 +125,18 @@ function useGame() {
         if (!quest || nextQuestion(0)) setMode(newMode);
     }
 
+    const readAloud = (kana) => {
+        setLastWord(kana);
+        speak(kana);
+    }
+
     const skip = () => {
         // The second tap of a double tap would mark the next word as missed.
         if (performance.now() - lastSkip.current < DOUBLE_TAP) return;
         if (!nextQuestion(0, updateScore(scores, quest, false))) return;
         lastSkip.current = performance.now();
         setSkipped(quest);
+        readAloud(quest.kana);
         // The last missed word comes straight back, with its answer still on screen.
         setFailed(paused !== null && missed.length === 1);
     }
@@ -143,18 +151,23 @@ function useGame() {
         // Nothing picked: most likely the second tap of a double tap, on the next question.
         if (picks.length === 0) return;
         if (!isCorrect(quest, mode, answer)) {
+            // Not read aloud: that would give away the answer.
             showResult(false);
             setFailed(true);
             changeScores(updateScore(scores, quest, false));
             if (!paused) setCurrentStreak(0);
         } else if (nextQuestion(currentStreak + 1, failed ? scores : updateScore(scores, quest, true))) {
             showResult(true);
+            // Some words have several right readings: read the one the player gave.
+            readAloud(mode === 'kana' ? answer : quest.kana);
         }
     }
 
     return {
         mode, levels, quest, picks, choices, answer, currentStreak, highestStreak, skipped, result, notice, missed, listOpen,
         practicing: paused !== null,
+        canHearLast: lastWord !== null && canSpeak(),
+        hearLast: () => speak(lastWord),
         start: () => nextQuestion(0),
         openList: () => setListOpen(true),
         closeList: () => setListOpen(false),

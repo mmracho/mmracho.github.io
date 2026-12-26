@@ -23,6 +23,7 @@ The highest streak and the chosen levels and mode are kept in the browser too.
 ## How the code is laid out
 - `src/game/useGame.mjs` holds the rules: what each button does and what is on screen.
 - `src/game/fetchQuest.mjs` picks the questions and tiles, and checks answers.
+- `src/game/speak.mjs` reads words aloud with the device's own Japanese voice.
 - `src/game/progress.mjs` saves scores and the highest streak.
 - The `.jsx` files in `src/components` only draw the screens.
 
