@@ -540,7 +540,10 @@ describe("today's words", () => {
     const solveAny = async () => {
         const kana = screen.getByRole('heading', { level: 1 }).getAttribute('aria-label');
         const meaning = document.querySelector('.meaning').textContent;
-        const word = words.find(w => w.kana === kana && w.meaning === meaning && w.JLPT === 5);
+        const tiles = screen.getAllByRole('listitem').map(item => item.textContent);
+        // Some words differ in kanji only, e.g. 川 and 河.
+        const word = words.find(w => w.kana === kana && w.meaning === meaning && w.JLPT === 5
+            && [...w.kanji].every(char => tiles.includes(char)));
         for (const char of word.kanji) {
             await userEvent.click(screen.getAllByRole('button', { name: char, pressed: false })[0]);
         }
