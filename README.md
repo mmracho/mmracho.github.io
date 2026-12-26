@@ -36,6 +36,8 @@ Needs Node.js 22.22.2 or newer (Node 24: 24.15 or newer). Run `npm install` once
 Every pull request runs the lint, the tests and the build automatically (`.github/workflows/checks.yml`).
 
 ## Releasing
-The live site is the built copy in `docs/`. Run `npm run build` and replace the contents of `docs/` with `build/`.
+Merging to `main` publishes the site: GitHub runs the tests, builds the game and puts it live (`.github/workflows/publish.yml`). Nothing is published if a test or the build fails.
+
+To undo a release, revert its pull request on GitHub and merge the revert.
 
 Built with [Vite](https://vite.dev/).
