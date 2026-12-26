@@ -16,4 +16,6 @@ function speak(kana) {
     speechSynthesis.resume(); // some browsers stay paused after a cancel
 }
 
-export { canSpeak, speak };
+const stopSpeaking = () => speechSynthesis.cancel();
+
+export { canSpeak, speak, stopSpeaking };

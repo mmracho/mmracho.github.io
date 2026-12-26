@@ -42,12 +42,13 @@ const saveScores = (scores) => save(SCORES_KEY, scores);
 const loadHighestStreak = () => Number(load(STREAK_KEY)) || 0;
 const saveHighestStreak = (streak) => save(STREAK_KEY, streak);
 
-// The levels and mode the player chose last.
+// The levels, mode and sound the player chose last.
 function loadOptions() {
-    const { levels, mode } = load(OPTIONS_KEY) ?? {};
+    const { levels, mode, sound } = load(OPTIONS_KEY) ?? {};
     return {
         levels: Array.isArray(levels) ? [1, 2, 3, 4, 5].filter(level => levels.includes(level)) : [],
         mode: mode === 'kana' ? 'kana' : 'kanji',
+        sound: sound !== false,
     };
 }
 const saveOptions = (options) => save(OPTIONS_KEY, options);
