@@ -15,6 +15,10 @@ Future plans on the app:
 Words are in `src/data/vocab.json`, one per line: `[kanji, kana, meaning, JLPT level]`.
 After adding words, run `python scripts/build_radicals.py` so that new kanji get similar-looking choices.
 
+## Word audio
+Words are read aloud from the recordings in `public/audio`, by Tofugu and WaniKani ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), which also covers the edited copies here). The player's device reads the other words. `src/data/speech.json` lists the words with a recording, and the ones the device would misread from kanji.
+After adding words, run `scripts/build_audio.py`; the top of the file says what it needs.
+
 ## Missed words
 Each browser keeps a score per word, explained in `src/game/progress.mjs`. Scores are tied to a word's kanji, kana and level, so changing one of those in `vocab.json` resets that word.
 
@@ -23,7 +27,7 @@ The highest streak and the chosen levels, mode and sound setting are kept in the
 ## How the code is laid out
 - `src/game/useGame.mjs` holds the rules: what each button does and what is on screen.
 - `src/game/fetchQuest.mjs` picks the questions and tiles, and checks answers.
-- `src/game/speak.mjs` reads words aloud with the device's own Japanese voice.
+- `src/game/speak.mjs` reads words aloud.
 - `src/game/progress.mjs` saves scores and the highest streak.
 - The `.jsx` files in `src/components` only draw the screens.
 

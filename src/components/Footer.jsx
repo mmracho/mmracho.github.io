@@ -13,6 +13,10 @@ function Footer() {
             <p>
                 JLPT data comes from <a href="http://www.tanos.co.uk/contact/">Jonathan Waller’s</a> <a href="http://www.tanos.co.uk/jlpt/">JLPT Resources</a> page.
             </p>
+            <p>
+                Word recordings by <a href="https://www.tofugu.com">Tofugu</a> and <a href="https://www.wanikani.com">WaniKani</a>,
+                from their <a href="https://github.com/tofugu/japanese-vocabulary-pronunciation-audio">pronunciation audio</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Changed: even volume, smaller files.
+            </p>
         </footer>
     );
 }
