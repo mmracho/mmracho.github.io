@@ -18,6 +18,16 @@ h2 {
     font-size: 19px;
 }
 
+/* Hidden from view only: screen readers still read it. */
+.srOnly {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 /* Options and buttons */
 
 .options {
@@ -355,6 +365,12 @@ h2 {
     stroke: var(--red);
     stroke-width: 9;
     stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .result {
+        animation: none;
+    }
 }
 
 @keyframes fadeOut {

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchPractice, fetchQuest, isCorrect, missedWords } from './fetchQuest.mjs';
-import { loadHighestStreak, loadScores, saveHighestStreak, saveScores, updateScore, wordId } from './progress.mjs';
+import {
+    loadHighestStreak, loadOptions, loadScores, saveHighestStreak, saveOptions, saveScores, updateScore, wordId,
+} from './progress.mjs';
 
 const NO_LEVEL = "Please select at least one JLPT level.";
 const DOUBLE_TAP = 500; // ms
@@ -8,14 +10,14 @@ const DOUBLE_TAP = 500; // ms
 // The rules of the game: what is on screen and what each button does.
 // The components only draw what this returns.
 function useGame() {
-    const [mode, setMode] = useState('kanji'); // the side being solved: 'kanji' or 'kana'
-    const [levels, setLevels] = useState([]);
+    const [mode, setMode] = useState(() => loadOptions().mode); // the side being solved: 'kanji' or 'kana'
+    const [levels, setLevels] = useState(() => loadOptions().levels);
     const [quest, setQuest] = useState(null);
     const [picks, setPicks] = useState([]); // indexes of the picked tiles, in order
     const [currentStreak, setCurrentStreak] = useState(0);
     const [highestStreak, setHighestStreak] = useState(loadHighestStreak);
     const [skipped, setSkipped] = useState(null); // the question just skipped
-    const [result, setResult] = useState(null); // { correct } of the last check
+    const [result, setResult] = useState(null); // { correct, id } of the last check; the id is new for every check
     const [notice, setNotice] = useState('');
     const [scores, setScores] = useState(loadScores);
     const [failed, setFailed] = useState(false); // the current question no longer counts as known
@@ -29,6 +31,10 @@ function useGame() {
         const timer = setTimeout(() => setResult(null), 1000);
         return () => clearTimeout(timer);
     }, [result]);
+
+    // A mode chosen while practicing only lasts until practice ends.
+    const lastingMode = paused ? paused.mode : mode;
+    useEffect(() => saveOptions({ levels, mode: lastingMode }), [levels, lastingMode]);
 
     const choices = quest ? (mode === 'kanji' ? quest.choiceKanji : quest.choiceKana) : [];
     const answer = picks.map(index => choices[index]).join('');
@@ -111,16 +117,18 @@ function useGame() {
         setPicks(picks.includes(index) ? picks.filter(i => i !== index) : [...picks, index]);
     }
 
+    const showResult = (correct) => setResult(last => ({ correct, id: (last?.id ?? 0) + 1 }));
+
     const checkAnswer = () => {
         // Nothing picked: most likely the second tap of a double tap, on the next question.
         if (picks.length === 0) return;
         if (!isCorrect(quest, mode, answer)) {
-            setResult({ correct: false });
+            showResult(false);
             setFailed(true);
             changeScores(updateScore(scores, quest, false));
             if (!paused) setCurrentStreak(0);
         } else if (nextQuestion(currentStreak + 1, failed ? scores : updateScore(scores, quest, true))) {
-            setResult({ correct: true });
+            showResult(true);
         }
     }
 

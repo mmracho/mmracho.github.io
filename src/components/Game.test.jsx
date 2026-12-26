@@ -90,7 +90,7 @@ test('shows the skipped answer until the next question', () => {
     click('Start');
     expect(screen.queryByText(/Skipped/)).toBeNull();
     click('Skip');
-    expect(screen.getByText(/Skipped/)).toHaveTextContent('Skipped: 母（はは） mother');
+    expect(screen.getByText(/Skipped/)).toHaveTextContent('Skipped: 母（はは） mother Next word: はは, mother');
     click('母');
     click('Check');
     expect(screen.queryByText(/Skipped/)).toBeNull();
@@ -103,7 +103,6 @@ test('keeps the highest streak between visits', () => {
     click('Check');
     cleanup();
     render(<Game />);
-    userEvent.click(screen.getByLabelText('N5'));
     click('Start');
     expect(streaks()).toEqual([1, 0]);
 });
@@ -225,4 +224,51 @@ test('focus moves to the heading of a new screen', () => {
     expect(screen.getByRole('heading', { name: 'Missed words' })).toHaveFocus();
     click('Back');
     expect(screen.getByRole('heading', { name: 'いぬ' })).toHaveFocus();
+});
+
+test('keeps the chosen levels and mode between visits', () => {
+    userEvent.click(screen.getByLabelText('N5'));
+    userEvent.click(screen.getByLabelText('N3'));
+    userEvent.click(screen.getByLabelText('Solve for kana'));
+    cleanup();
+    render(<Game />);
+    expect(['N5', 'N4', 'N3'].map(name => screen.getByLabelText(name).checked)).toEqual([true, false, true]);
+    expect(screen.getByLabelText('Solve for kana')).toBeChecked();
+});
+
+test('a mode chosen while practicing is not kept', () => {
+    start();
+    miss();
+    click('Missed words (1)');
+    click('Practice');
+    userEvent.click(screen.getByLabelText('Solve for kana'));
+    cleanup();
+    render(<Game />);
+    expect(screen.getByLabelText('Solve for kanji')).toBeChecked();
+});
+
+test.each(['{', '5', '{"levels":"5","mode":1}', '{"levels":[9,"5"]}'])('starts afresh from unreadable options: %s', (saved) => {
+    cleanup();
+    localStorage.setItem('vocab-game.options', saved);
+    render(<Game />);
+    expect(screen.queryAllByRole('checkbox', { checked: true })).toEqual([]);
+    expect(screen.getByLabelText('Solve for kanji')).toBeChecked();
+});
+
+test('every check draws a new mark', () => {
+    start();
+    miss();
+    const mark = screen.getByLabelText('Wrong');
+    click('Check');
+    expect(screen.getByLabelText('Wrong')).not.toBe(mark);
+});
+
+test('the next word is read aloud after a right answer only', () => {
+    start();
+    miss();
+    expect(screen.queryByText(/Next word/)).toBeNull();
+    click('Clear');
+    solve();
+    expect(screen.getByText(/Next word/)).toHaveTextContent('Next word: いぬ, dog');
+    expect(screen.getByText(/Next word/).closest('[role="status"]')).toContainElement(screen.getByLabelText('Correct'));
 });
