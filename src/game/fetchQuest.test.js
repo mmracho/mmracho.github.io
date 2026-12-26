@@ -128,18 +128,72 @@ test("a day starts at the player's midnight", () => {
     expect(today()).toBe(day + 1);
 });
 
-test("today's words are the due ones from every level, then new ones from the selected levels", () => {
+describe("today's words", () => {
+    const n5 = words.filter(word => word.JLPT === 5);
     const n4 = words.filter(word => word.JLPT === 4);
     const [a, b] = n5;
     const missedToday = (scores, word) => updateScore(scores, word, false, true);
-    expect(wordId(fetchDaily([5], missedToday({}, n4[0]), [], 10))).toBe(wordId(n4[0]));
-    const scores = missedToday({}, a);
-    expect(wordId(fetchDaily([5], scores, [], 10))).toBe(wordId(a));
-    const fresh = fetchDaily([5], scores, [wordId(a)], 10); // a was just asked
-    expect(scores[wordId(fresh)]).toBeUndefined();
-    expect(fresh.JLPT).toBe(5);
-    expect(wordId(fetchDaily([5], scores, [wordId(a)], 0))).toBe(wordId(a));
-    expect(fetchDaily([5], updateScore({}, b, true, true), [], 0)).toBeNull();
+
+    test('are due from every level, and new from the selected levels', () => {
+        expect(wordId(fetchDaily([5], missedToday({}, n4[0]), [], 0))).toBe(wordId(n4[0]));
+        const scores = missedToday({}, a);
+        expect(fetchDaily([5], scores, [], 10)).toMatchObject({ JLPT: 5, isNew: true });
+        const fresh = fetchDaily([5], scores, [wordId(a)], 10); // a was just asked
+        expect(fresh.isNew).toBe(true);
+        expect(scores[wordId(fresh)]).toBeUndefined();
+        expect(wordId(fetchDaily([5], scores, [wordId(a)], 0))).toBe(wordId(a));
+        expect(fetchDaily([5], updateScore({}, b, true, true), [], 0)).toBeNull();
+    });
+
+    // Plays a day where every answer is right. Returns what was on screen, in order.
+    const playDay = (dueCount, newLeft) => {
+        let scores = Object.fromEntries(n4.slice(0, dueCount).map(word => [wordId(word), { score: 1, due: today() }]));
+        let [recent, waiting, shown] = [[], [], []];
+        for (;;) {
+            const quest = fetchDaily([5], scores, recent, newLeft, waiting);
+            if (!quest) return shown;
+            const id = wordId(quest);
+            shown.push({ id, isNew: Boolean(quest.isNew) });
+            recent = [id, ...recent.filter(other => other !== id)];
+            if (quest.isNew) {
+                waiting = [...waiting, id];
+            } else {
+                waiting = waiting.filter(other => other !== id);
+                if (!scores[id]) newLeft--;
+                scores = updateScore(scores, quest, true, true);
+            }
+        }
+    };
+
+    test('show each new word once, then ask it after 4 other words', () => {
+        for (let i = 0; i < 3; i++) {
+            const shown = playDay(12, 5);
+            const cards = shown.filter(({ isNew }) => isNew);
+            expect(cards).toHaveLength(5);
+            expect(shown).toHaveLength(12 + 5 * 2);
+            for (const card of cards) {
+                const asked = shown.findIndex(({ id, isNew }) => id === card.id && !isNew);
+                const between = asked - shown.indexOf(card) - 1;
+                expect(between).toBeGreaterThanOrEqual(4);
+            }
+        }
+    });
+
+    test('spread new words between the ones to repeat', () => {
+        const scores = Object.fromEntries(n4.slice(0, 9).map(word => [wordId(word), { score: 1, due: today() }]));
+        const random = vi.spyOn(Math, 'random');
+        // 5 new and 9 due, of which 4 are kept for last: each kind comes next half of the time.
+        for (const [value, isNew] of [[0.49, true], [0.51, false]]) {
+            random.mockReturnValue(value);
+            expect(Boolean(fetchDaily([5], scores, [], 5).isNew)).toBe(isNew);
+        }
+        random.mockRestore();
+    });
+
+    test('without words to repeat, all new words are shown before the first is asked', () => {
+        expect(playDay(0, 5).map(({ isNew }) => isNew)).toEqual([...Array(5).fill(true), ...Array(5).fill(false)]);
+        expect(playDay(0, 1).map(({ isNew }) => isNew)).toEqual([true, false]);
+    });
 });
 
 test('kana tiles include close ones, e.g. か and が', () => {

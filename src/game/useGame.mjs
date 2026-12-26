@@ -31,7 +31,7 @@ function useGame() {
     const [notice, setNotice] = useState('');
     const [allScores, setAllScores] = useState(forEachMode(loadScores)); // for each mode, see progress.mjs
     const [revealed, setRevealed] = useState(false); // the answer was wrong: the right one is shown until Next
-    const [afterMiss, setAfterMiss] = useState(false); // the question before this one was answered wrong
+    const [afterNext, setAfterNext] = useState(false); // this question came after Next, not after an answer
     const [inDaily, setInDaily] = useState(false); // playing today's words, not free play
     const [allDone, setAllDone] = useState(forEachMode(loadDone)); // what is done of today's words in each mode; may be from an earlier day
     const [, setDay] = useState(today);
@@ -39,7 +39,8 @@ function useGame() {
     const [listOpen, setListOpen] = useState(() => history.state === MISSED_WORDS);
     const [paused, setPaused] = useState(null); // the game to return to while practicing missed words
     const recent = useRef([]); // ids of the words asked, latest first
-    const lastMiss = useRef(-Infinity); // when Skip, Next or a wrong Check last worked
+    const newShown = useRef([]); // of today's words: ids of the new ones shown but not asked yet
+    const lastSwap = useRef(-Infinity); // when a button was last replaced by one that a double tap must not press
 
     useEffect(() => {
         if (!result) return;
@@ -49,7 +50,8 @@ function useGame() {
 
     useEffect(() => saveOptions({ levels, mode, sound }), [levels, mode, sound]);
 
-    const choices = quest ? (mode === 'kanji' ? quest.choiceKanji : quest.choiceKana) : [];
+    // A new word that is only shown has no tiles.
+    const choices = (mode === 'kanji' ? quest?.choiceKanji : quest?.choiceKana) ?? [];
     const answer = picks.map(index => choices[index]).join('');
 
     const scores = allScores[mode];
@@ -77,7 +79,7 @@ function useGame() {
         setPicks([]);
         setSkipped(null);
         setRevealed(false);
-        setAfterMiss(false);
+        setAfterNext(false);
         setFailed(false);
     }
 
@@ -104,8 +106,9 @@ function useGame() {
     // Sets the streak and shows a new question, unless there is none without
     // selecting a level. Practice leaves the streak alone.
     // newScores: the scores of this mode after the last question.
+    // answered: the word to read aloud, if one was just answered or skipped.
     // newMode: only for free play.
-    const nextQuestion = (streak, { newScores = scores, playDaily = inDaily, newMode = mode } = {}) => {
+    const nextQuestion = (streak, { newScores = scores, answered, playDaily = inDaily, newMode = mode } = {}) => {
         const needsLevel = !paused && (playDaily ? !inDaily && daily.due === 0 : true);
         if (needsLevel && levels.length === 0) {
             setNotice(NO_LEVEL);
@@ -113,6 +116,7 @@ function useGame() {
         }
         if (newScores !== scores) changeScores(newScores);
         if (paused) {
+            if (answered) readAloud(answered);
             if (missedWords(newScores).length > 0) {
                 showQuestion(fetchPractice(newScores, recent.current));
             } else {
@@ -130,7 +134,11 @@ function useGame() {
         if (playDaily) {
             const newDone = newScores !== scores ? doneWith(newScores) : done;
             if (newScores !== scores) changeDone(newDone);
-            newQuest = fetchDaily(levels, newScores, recent.current, newLeft(newDone));
+            const waiting = inDaily ? newShown.current : [];
+            newQuest = fetchDaily(levels, newScores, recent.current, newLeft(newDone), waiting);
+            newShown.current = newQuest?.isNew
+                ? [...waiting, wordId(newQuest)]
+                : waiting.filter(id => newQuest && id !== wordId(newQuest));
         } else {
             newQuest = fetchQuest(levels, newMode === mode ? newScores : allScores[newMode], recent.current);
         }
@@ -138,6 +146,9 @@ function useGame() {
         setInDaily(playDaily && newQuest !== null);
         if (newQuest) showQuestion(newQuest);
         else setQuest(null); // today's words are done
+        if (newQuest?.isNew) lastSwap.current = performance.now();
+        if (answered) readAloud(answered, newQuest);
+        else if (newQuest?.isNew && sound) speak(newQuest);
         return true;
     }
 
@@ -193,9 +204,10 @@ function useGame() {
         else setMode(newMode);
     }
 
-    const readAloud = (word) => {
+    // A new word on screen is read after the word that was answered.
+    const readAloud = (word, newQuest) => {
         setLastWord(word);
-        if (sound) speak(word);
+        if (sound) speak(word, ...(newQuest?.isNew ? [newQuest] : []));
     }
 
     const toggleSound = () => {
@@ -204,24 +216,23 @@ function useGame() {
     }
 
     // Skip and Next take the place of a button just tapped, so the second tap of
-    // a double tap would mark the next word as missed, or hide the right answer.
-    const isDoubleTap = () => performance.now() - lastMiss.current < DOUBLE_TAP;
+    // a double tap would mark the next word as missed, or hide the right answer or a new word.
+    const isDoubleTap = () => performance.now() - lastSwap.current < DOUBLE_TAP;
 
     const skip = () => {
         if (isDoubleTap()) return;
-        if (!nextQuestion(0, { newScores: scoreWith(false) })) return;
-        lastMiss.current = performance.now();
+        if (!nextQuestion(0, { newScores: scoreWith(false), answered: quest })) return;
+        lastSwap.current = performance.now();
         setSkipped(quest);
-        readAloud(quest);
         // The last word left comes straight back, with its answer still on screen.
         setFailed(recent.current[0] === wordId(quest));
     }
 
-    // Leaves a wrong answer, which has been scored already.
+    // Leaves a wrong answer, which has been scored already, or a new word.
     const next = () => {
-        if (isDoubleTap() || !nextQuestion(0)) return;
-        lastMiss.current = performance.now();
-        setAfterMiss(true);
+        if (isDoubleTap() || !nextQuestion(currentStreak)) return;
+        lastSwap.current = performance.now();
+        setAfterNext(true);
     }
 
     const togglePick = (index) => {
@@ -240,25 +251,28 @@ function useGame() {
         // Nothing picked: most likely the second tap of a double tap, on the next question.
         if (picks.length === 0) return;
         if (!isCorrect(quest, mode, answer)) {
-            lastMiss.current = performance.now();
+            lastSwap.current = performance.now();
             showResult(false);
             setRevealed(true);
             readAloud(quest);
             miss();
             if (!paused) setCurrentStreak(0);
-        } else if (nextQuestion(currentStreak + 1, { newScores: failed ? scores : scoreWith(true) })) {
-            showResult(true);
+        } else if (nextQuestion(currentStreak + 1, {
+            newScores: failed ? scores : scoreWith(true),
             // Some words have several right readings: read the one the player gave.
-            readAloud(mode === 'kana' ? { ...quest, kana: answer } : quest);
+            answered: mode === 'kana' ? { ...quest, kana: answer } : quest,
+        })) {
+            showResult(true);
         }
     }
 
     return {
-        mode, levels, sound, quest, picks, choices, answer, currentStreak, highestStreak, skipped, revealed, afterMiss, result, notice, missed, listOpen,
+        mode, levels, sound, quest, picks, choices, answer, currentStreak, highestStreak, skipped, revealed, afterNext, result, notice, missed, listOpen,
         practicing: paused !== null,
         progress: levelProgress(scores),
         canHearLast: lastWord !== null,
         hearLast: () => speak(lastWord),
+        hearNew: () => speak(quest),
         inDaily, daily,
         startDaily: () => nextQuestion(0, { playDaily: true }),
         startFreePlay: () => nextQuestion(0, { playDaily: false }),

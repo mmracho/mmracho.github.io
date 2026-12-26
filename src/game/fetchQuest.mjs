@@ -16,7 +16,7 @@ const CLOSE_KANA = [
 const DECOYS_PER_KANJI = 3;
 const MISSED_CHANCE = 0.3; // how often a question repeats a missed word, if there is one
 const KNOWN = 3; // from this score on, a word does not get any rarer in free play
-const RECENT = 4; // a word is not asked again within this many questions
+const RECENT = 4; // a word is not asked again, or after it was shown as new, within this many questions
 
 // Words written only in kana are left out: there is no kanji to solve for.
 const words = vocab
@@ -51,16 +51,31 @@ function fetchPractice(scores, recent = []) {
     return toQuest(pickNotRecent(missedWords(scores), recent));
 }
 
-// The next of today's words: first the ones that are due, from any level, then
-// new ones from the given levels.
+// The next of today's words: the ones that are due, from any level, with new
+// ones from the given levels spread between them. A new word is shown first,
+// marked with isNew, and asked once RECENT other words have passed.
 // newLeft: how many new words may still be asked today.
+// waiting: ids of the new words that were shown but not asked yet, first shown first.
 // Returns null when today's words are done.
-function fetchDaily(levels, scores, recent = [], newLeft = 0) {
+function fetchDaily(levels, scores, recent = [], newLeft = 0, waiting = []) {
+    const isRecent = word => recent.slice(0, RECENT).includes(wordId(word));
+    const ready = waiting.find(id => !recent.slice(0, RECENT).includes(id));
+    if (ready) return toQuest(wordsById.get(ready));
+
     const due = dueWords(scores);
-    const rested = due.filter(word => !recent.slice(0, RECENT).includes(wordId(word)));
+    const rested = due.filter(word => !isRecent(word));
+    const unseen = levels
+        .map(level => unseenWords([level], scores).filter(word => !waiting.includes(wordId(word))))
+        .filter(list => list.length > 0);
+    const newCount = Math.min(newLeft - waiting.length, unseen.flat().length);
+    // Some due words are kept to put between the last new word and its question.
+    const spare = Math.max(rested.length - RECENT, 0);
+    if (newCount > 0 && Math.random() * (spare + newCount) < newCount) {
+        return { ...pickRandom(pickRandom(unseen)), isNew: true };
+    }
     if (rested.length > 0) return toQuest(pickRandom(rested));
-    const unseen = newLeft > 0 ? levels.map(level => unseenWords([level], scores)).filter(list => list.length > 0) : [];
-    if (unseen.length > 0) return toQuest(pickRandom(pickRandom(unseen)));
+    // Nothing else is left to put in between.
+    if (waiting.length > 0) return toQuest(wordsById.get(waiting[0]));
     return due.length > 0 ? toQuest(pickNotRecent(due, recent)) : null;
 }
 

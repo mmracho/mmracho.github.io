@@ -71,7 +71,7 @@ function StartScreen({ game }) {
                 <h2>How to play</h2>
                 <p>Select boxes to fill in the answer, then press Check. If it's wrong, you see the right answer.</p>
                 <p>Kanji and kana each have their own words for today, schedule and progress. Choose one in the box at the top.</p>
-                <p>Today’s words are the ones due, from every level, plus up to {NEW_PER_DAY} new ones from the levels you select. Skipping resets your current streak. Your highest streak is saved in this browser.</p>
+                <p>Today’s words are the ones due, from every level, plus up to {NEW_PER_DAY} new ones from the levels you select. You see each new word first, and it is asked a few questions later. Skipping resets your current streak. Your highest streak is saved in this browser.</p>
                 <p>Free play asks any word from the levels you select, for as long as you like. It adds no new words to repeat, except the ones you miss.</p>
                 <p>A word you know comes back after 1 day, then after 3, 7, 14 and 30 days. If you miss it, it starts again.</p>
                 <p>A word is mastered when you still know it after the 14-day gap. That takes at least 25 days.</p>
