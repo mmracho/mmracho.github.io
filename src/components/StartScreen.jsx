@@ -13,7 +13,7 @@ function StartScreen({ game }) {
                 <svg viewBox="0 0 100 100"><path d={FLOWER} /></svg>
             </div>
             <div className="setup">
-                <h1>Welcome!</h1>
+                <h1 tabIndex={-1}>Welcome!</h1>
                 <p>Select your preferred JLPT levels and press Start.</p>
                 <LevelOptions {...game} />
                 <ModeOptions {...game} />

@@ -24,7 +24,7 @@ function QuestionScreen({ game }) {
             )}
             <div className="question">
                 <section>
-                    <h1 lang="ja" aria-label={prompt.join('')} className={prompt.length > 4 ? 'prompt promptLong' : 'prompt'}>
+                    <h1 tabIndex={-1} lang="ja" aria-label={prompt.join('')} className={prompt.length > 4 ? 'prompt promptLong' : 'prompt'}>
                         <Squares chars={prompt} />
                     </h1>
                     <p className="meaning">{quest.meaning}</p>
