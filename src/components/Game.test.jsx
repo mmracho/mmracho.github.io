@@ -1,9 +1,10 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync } from 'node:fs';
 import Game from './Game.jsx';
 import speech from '../data/speech.json';
 import { fetchQuest, words } from '../game/fetchQuest.mjs';
+import { today } from '../game/progress.mjs';
 
 vi.mock('../game/fetchQuest.mjs', async (importActual) => ({
     ...await importActual(),
@@ -27,6 +28,7 @@ const realNow = performance.now.bind(performance);
 let timePassed = 0; // ms added to the clock
 
 beforeEach(() => {
+    vi.useRealTimers();
     vi.spyOn(performance, 'now').mockImplementation(() => realNow() + timePassed);
     // jsdom has no sound.
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
@@ -38,18 +40,18 @@ beforeEach(() => {
 });
 
 test('asks for a level before starting', async () => {
-    await click('Start');
+    await click('Free play');
     expect(screen.getByRole('alert')).toHaveTextContent('select at least one JLPT level');
     await userEvent.click(screen.getByLabelText('N5'));
     expect(screen.queryByRole('alert')).toBeNull();
-    await click('Start');
+    await click('Free play');
     expect(fetchQuest).toHaveBeenCalledWith([5], {}, []);
     expect(screen.getByRole('heading', { name: 'はは' })).toBeInTheDocument();
 });
 
 test('counts streaks', async () => {
     await userEvent.click(screen.getByLabelText('N5'));
-    await click('Start');
+    await click('Free play');
     await click('母');
     await click('Check');
     expect(screen.getByLabelText('Correct')).toBeInTheDocument();
@@ -81,7 +83,7 @@ test('a wrong answer shows the right one until Next', async () => {
     expect(screen.getByText(/Next word/).closest('[role="status"]')).toHaveTextContent('Next word: はは, mother');
     now.mockReturnValue(2200);
     await click('Skip'); // a double tap on Next
-    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.scores')))).toEqual(['犬|いぬ|5']);
+    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.words')))).toEqual(['犬|いぬ|5']);
     now.mockRestore();
 });
 
@@ -99,7 +101,7 @@ test('a wrong answer is still shown after practice', async () => {
 test('tiles with the same kana are picked and removed separately', async () => {
     await userEvent.click(screen.getByLabelText('N5'));
     await userEvent.click(screen.getByLabelText('Solve for kana'));
-    await click('Start');
+    await click('Free play');
     for (const index of [10, 0, 1]) await userEvent.click(tile(index));
     expect(answer()).toBe('はあは');
     await userEvent.click(tile(1));
@@ -110,7 +112,7 @@ test('tiles with the same kana are picked and removed separately', async () => {
 
 test('a correct answer does not score while no level is selected', async () => {
     await userEvent.click(screen.getByLabelText('N5'));
-    await click('Start');
+    await click('Free play');
     await userEvent.click(screen.getByLabelText('N5'));
     await click('母');
     await click('Check');
@@ -121,18 +123,18 @@ test('a correct answer does not score while no level is selected', async () => {
 
 test('a double tap on Check does not count against the next word', async () => {
     await userEvent.click(screen.getByLabelText('N5'));
-    await click('Start');
+    await click('Free play');
     await click('母');
     await click('Check');
     await click('Check');
     expect(streaks()).toEqual([1, 1]);
     expect(screen.getByLabelText('Correct')).toBeInTheDocument();
-    expect(Object.values(JSON.parse(localStorage.getItem('vocab-game.scores')))).toEqual([1]);
+    expect(Object.values(JSON.parse(localStorage.getItem('vocab-game.words')))).toEqual([{ score: 1, due: today() + 1 }]);
 });
 
 test('shows the skipped answer until the next question', async () => {
     await userEvent.click(screen.getByLabelText('N5'));
-    await click('Start');
+    await click('Free play');
     expect(screen.queryByText(/Skipped/)).toBeNull();
     await click('Skip');
     expect(screen.getByText(/Skipped/)).toHaveTextContent('Skipped: 母（はは） mother Next word: はは, mother');
@@ -143,15 +145,18 @@ test('shows the skipped answer until the next question', async () => {
 
 test('keeps the highest streak between visits', async () => {
     await userEvent.click(screen.getByLabelText('N5'));
-    await click('Start');
+    await click('Free play');
     await click('母');
     await click('Check');
     cleanup();
     render(<Game />);
-    await click('Start');
+    await click('Free play');
     expect(streaks()).toEqual([1, 0]);
 });
 
+const wait = (days) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + days * 86_400_000 });
+};
 // A word from vocab.json: only those can be on the missed words list.
 const dog = {
     kanji: '犬', kana: 'いぬ', meaning: 'dog', JLPT: 5,
@@ -161,7 +166,7 @@ const dog = {
 const start = async () => {
     fetchQuest.mockReturnValue(dog);
     await userEvent.click(screen.getByLabelText('N5'));
-    await click('Start');
+    await click('Free play');
 };
 const solve = async () => {
     await click('犬');
@@ -177,7 +182,7 @@ const next = async () => {
     await click('Next');
     timePassed += 1000;
 };
-const savedScore = () => JSON.parse(localStorage.getItem('vocab-game.scores'))['犬|いぬ|5'];
+const savedScore = () => JSON.parse(localStorage.getItem('vocab-game.words'))['犬|いぬ|5'].score;
 
 test('lists missed words between visits', async () => {
     await start();
@@ -205,16 +210,18 @@ test('shows the words mastered and started in each level', async () => {
     expect(widths()).toEqual([0, 0]);
     await start();
     await solve();
-    await solve();
     restart();
     expect(count()).toHaveAccessibleDescription(`0 of ${total}, 1 started`);
     expect(widths()[1]).toBeCloseTo(100 / total);
-    await click('Start');
-    await solve();
+    await click('Free play');
+    for (const gap of [1, 3, 7, 14]) {
+        wait(gap);
+        await solve();
+    }
     restart();
     expect(count()).toHaveAccessibleDescription(`1 of ${total}, 0 started`);
     expect(widths()).toEqual([expect.closeTo(100 / total), 0]);
-    await click('Start');
+    await click('Free play');
     await miss();
     restart();
     expect(count()).toHaveAccessibleDescription(`0 of ${total}, 1 started`);
@@ -228,7 +235,7 @@ test('reaches the other buttons in the order they are shown', async () => {
     cleanup();
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     render(<Game />);
-    await click('Start');
+    await click('Free play');
     expect(isAfter(button('Missed words (0)'), button('Check'))).toBe(true);
     vi.unstubAllGlobals();
 });
@@ -299,10 +306,10 @@ test('a double tap on Skip does not count against the next word', async () => {
     now.mockReturnValue(1200);
     await click('Skip');
     expect(screen.getByRole('button', { name: 'Missed words (1)' })).toBeInTheDocument();
-    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.scores')))).toEqual(['犬|いぬ|5']);
+    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.words')))).toEqual(['犬|いぬ|5']);
     now.mockReturnValue(1600);
     await click('Skip');
-    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.scores')))).toHaveLength(2);
+    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.words')))).toHaveLength(2);
     now.mockRestore();
 });
 
@@ -422,7 +429,7 @@ describe('reading words aloud', () => {
     const answerWord = async (word) => {
         fetchQuest.mockReturnValue({ meaning: 'meaning', JLPT: 5, choiceKanji: [word.kanji], choiceKana: [word.kana], ...word });
         await userEvent.click(screen.getByLabelText('N5'));
-        await click('Start');
+        await click('Free play');
         await click(word.kanji);
         await click('Check');
     };
@@ -480,7 +487,7 @@ describe('reading words aloud', () => {
         });
         await userEvent.click(screen.getByLabelText('N5'));
         await userEvent.click(screen.getByLabelText('Solve for kana'));
-        await click('Start');
+        await click('Free play');
         await click('わたくし');
         await click('Check');
         expect(said()).toEqual(['わたくし ja-JP']);
@@ -498,7 +505,7 @@ describe('reading words aloud', () => {
         expect(played()).toEqual([INU]);
         cleanup();
         render(<Game />);
-        await click('Start');
+        await click('Free play');
         expect(soundSwitch()).not.toBeChecked();
         await solve();
         expect(played()).toHaveLength(1);
@@ -525,4 +532,71 @@ describe('reading words aloud', () => {
 test('every recording in the list has its file', () => {
     const files = new Set(readdirSync('public/audio').map(file => file.normalize('NFC')));
     expect(speech.recorded.filter(name => !files.has(`${name}.mp3`))).toEqual([]);
+});
+
+describe("today's words", () => {
+    const box = () => screen.getByRole('heading', { name: /^(Today|Done for today)$/ }).parentElement;
+    // Answers the question on screen, for any word.
+    const solveAny = async () => {
+        const kana = screen.getByRole('heading', { level: 1 }).getAttribute('aria-label');
+        const meaning = document.querySelector('.meaning').textContent;
+        const tiles = screen.getAllByRole('listitem').map(item => item.textContent);
+        // Some words differ in kanji only, e.g. 川 and 河.
+        const word = words.find(w => w.kana === kana && w.meaning === meaning && w.JLPT === 5
+            && [...w.kanji].every(char => tiles.includes(char)));
+        for (const char of word.kanji) {
+            await userEvent.click(screen.getAllByRole('button', { name: char, pressed: false })[0]);
+        }
+        await click('Check');
+    };
+    const left = () => Number(screen.getByText('Left today').querySelector('b').textContent);
+
+    test('asks for a level', async () => {
+        await click('Start today’s words');
+        expect(within(box()).getByRole('alert')).toHaveTextContent('select at least one JLPT level');
+    });
+
+    test('ends after 5 new words, which come back the next day', async () => {
+        await userEvent.click(screen.getByLabelText('N5'));
+        expect(box()).toHaveTextContent('0 to repeat 5 new');
+        await click('Start today’s words');
+        expect(left()).toBe(5);
+        await click('Skip');
+        expect(left()).toBe(5); // a missed word stays until it is known twice
+        for (let i = 0; i < 6; i++) await solveAny();
+        expect(box()).toHaveTextContent('You learned 5 new words. Tomorrow: 5 to repeat.');
+        cleanup();
+        render(<Game />);
+        expect(box()).toHaveTextContent('Done for today');
+        wait(1);
+        act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+        expect(box()).toHaveTextContent('5 to repeat 5 new');
+    });
+
+    test('counts repeated words, and free play leaves known words where they are', async () => {
+        localStorage.setItem('vocab-game.words', JSON.stringify({ '犬|いぬ|5': { score: 2, due: today() } }));
+        localStorage.setItem('vocab-game.daily', JSON.stringify({ day: today(), started: Array(5).fill('x'), repeated: 0 }));
+        cleanup();
+        render(<Game />);
+        await userEvent.click(screen.getByLabelText('N5'));
+        expect(box()).toHaveTextContent('1 to repeat 0 new');
+        await click('Start today’s words');
+        await solveAny();
+        expect(savedScore()).toBe(3);
+        expect(box()).toHaveTextContent('You repeated 1 word and learned 5 new words. Tomorrow: 0 to repeat.');
+        fetchQuest.mockReturnValue(dog);
+        await click('Free play');
+        await solve();
+        expect(savedScore()).toBe(3);
+        await miss();
+        expect(savedScore()).toBe(-2);
+    });
+});
+
+test('keeps the progress from before words had a day', async () => {
+    localStorage.setItem('vocab-game.scores', JSON.stringify({ '犬|いぬ|5': 3, '山|やま|5': 0, '水|みず|5': -1 }));
+    cleanup();
+    render(<Game />);
+    expect(screen.getByLabelText('N5')).toHaveAccessibleDescription(/^1 of .* 2 started$/);
+    expect(screen.getByRole('button', { name: 'Missed words (1)' })).toBeInTheDocument();
 });

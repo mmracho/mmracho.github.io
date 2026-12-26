@@ -117,6 +117,28 @@ h2 {
     font-weight: 700;
 }
 
+/* Today's words */
+
+.today {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    background: white;
+    border: 2px solid var(--green);
+    border-radius: 6px;
+}
+
+.todayCounts {
+    display: flex;
+    gap: 18px;
+}
+
+.todayCounts b {
+    margin-right: 2px;
+    color: var(--red-dark);
+    font: 600 30px/1 var(--handwriting);
+}
+
 /* Levels with their progress */
 
 .levels {
@@ -571,6 +593,10 @@ h2 {
         margin-top: 0;
     }
 
+    .today {
+        margin-top: 8px; /* clear of the flower */
+    }
+
     .hero svg {
         right: -35px;
         bottom: -17px;
@@ -719,7 +745,6 @@ h2 {
 
     /* Stays in view when the screen is too short for all of it.
        The scroll-padding in index.css keeps it from covering what has focus. */
-    .setup .buttons,
     .question .buttons {
         position: sticky;
         bottom: 0;

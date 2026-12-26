@@ -1,6 +1,6 @@
 import vocab from '../data/vocab.json';
 import radicals from '../data/radicals.json';
-import { getScore, isMastered, wordId } from './progress.mjs';
+import { getScore, isDue, isMastered, today, wordId } from './progress.mjs';
 
 const HIRAGANA = [...(
     'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん' +
@@ -8,6 +8,7 @@ const HIRAGANA = [...(
 )];
 const DECOYS_PER_KANJI = 3;
 const MISSED_CHANCE = 0.3; // how often a question repeats a missed word, if there is one
+const KNOWN = 3; // from this score on, a word does not get any rarer in free play
 const RECENT = 4; // a word is not asked again within this many questions
 
 // Words written only in kana are left out: there is no kanji to solve for.
@@ -22,6 +23,7 @@ for (const word of words) {
 
 const wordsById = new Map(words.map(word => [wordId(word), word]));
 
+// A question for free play: any word, but missed ones more often and known ones less.
 // levels: array of JLPT levels, e.g. [5, 4]
 // scores: see progress.mjs
 // recent: ids of the words asked before, latest first
@@ -33,23 +35,42 @@ function fetchQuest(levels, scores = {}, recent = []) {
     let word;
     do {
         word = pickRandom(wordsByLevel[pickRandom(levels)]);
-    } while (isRecent(word) || Math.random() >= 0.5 ** Math.max(getScore(scores, word), 0));
+    } while (isRecent(word) || Math.random() >= 0.5 ** Math.min(Math.max(getScore(scores, word), 0), KNOWN));
     return toQuest(word);
 }
 
 // Asks only missed words, from any level. There must be at least one.
 function fetchPractice(scores, recent = []) {
-    const missed = missedWords(scores);
-    // On a short list, only the words asked longest ago are left to choose from.
-    const missedIds = missed.map(wordId);
-    const skip = recent.filter(id => missedIds.includes(id)).slice(0, Math.min(RECENT, missed.length - 1));
-    return toQuest(pickRandom(missed.filter(word => !skip.includes(wordId(word)))));
+    return toQuest(pickNotRecent(missedWords(scores), recent));
+}
+
+// The next of today's words: first the ones that are due, then new ones.
+// newLeft: how many new words may still be asked today.
+// Returns null when today's words are done.
+function fetchDaily(levels, scores, recent = [], newLeft = 0) {
+    const due = dueWords(levels, scores);
+    const rested = due.filter(word => !recent.slice(0, RECENT).includes(wordId(word)));
+    if (rested.length > 0) return toQuest(pickRandom(rested));
+    const unseen = newLeft > 0 ? levels.map(level => unseenWords([level], scores)).filter(list => list.length > 0) : [];
+    if (unseen.length > 0) return toQuest(pickRandom(pickRandom(unseen)));
+    return due.length > 0 ? toQuest(pickNotRecent(due, recent)) : null;
+}
+
+const wordsIn = (levels) => levels.flatMap(level => wordsByLevel[level]);
+const dueWords = (levels, scores, day = today()) => wordsIn(levels).filter(word => isDue(scores, word, day));
+const unseenWords = (levels, scores) => wordsIn(levels).filter(word => !scores[wordId(word)]);
+
+// On a short list, only the words asked longest ago are left to choose from.
+function pickNotRecent(list, recent) {
+    const ids = list.map(wordId);
+    const skip = recent.filter(id => ids.includes(id)).slice(0, Math.min(RECENT, list.length - 1));
+    return pickRandom(list.filter(word => !skip.includes(wordId(word))));
 }
 
 // Latest miss first.
 function missedWords(scores) {
     return Object.keys(scores)
-        .filter(id => scores[id] < 0 && wordsById.has(id))
+        .filter(id => scores[id].score < 0 && wordsById.has(id))
         .map(id => wordsById.get(id))
         .reverse();
 }
@@ -145,4 +166,6 @@ function shuffle(array) {
     return array;
 }
 
-export { fetchQuest, fetchPractice, missedWords, levelProgress, isCorrect, words, radicals };
+export {
+    fetchQuest, fetchPractice, fetchDaily, missedWords, dueWords, unseenWords, levelProgress, isCorrect, words, radicals,
+};

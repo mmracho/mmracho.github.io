@@ -19,8 +19,8 @@ After adding words, run `python scripts/build_radicals.py` so that new kanji get
 Words are read aloud from the recordings in `public/audio`, by Tofugu and WaniKani ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), which also covers the edited copies here). The player's device reads the other words. `src/data/speech.json` lists the words with a recording, and the ones the device would misread from kanji.
 After adding words, run `scripts/build_audio.py`; the top of the file says what it needs.
 
-## Missed words
-Each browser keeps a score per word, explained in `src/game/progress.mjs`. Scores are tied to a word's kanji, kana and level, so changing one of those in `vocab.json` resets that word.
+## Progress and today's words
+Each browser keeps a score per word and the day it is due again. The gaps and the number of new words per day are at the top of `src/game/progress.mjs`. Scores are tied to a word's kanji, kana and level, so changing one of those in `vocab.json` resets that word.
 
 The highest streak and the chosen levels, mode and sound setting are kept in the browser too.
 
