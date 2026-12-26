@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LevelProgress, ModeOptions } from './Options.jsx';
+import { LevelProgress, ModeOptions, ThemeOptions } from './Options.jsx';
 import Squares from './Squares.jsx';
 import { NEW_PER_DAY } from '../game/progress.mjs';
 
@@ -64,6 +64,7 @@ function StartScreen({ game }) {
                     <button type="button" className="btn" onClick={startFreePlay}>Free play</button>
                     <button type="button" className="btn" onClick={game.openList}>Missed words ({game.missed.length})</button>
                 </div>
+                <ThemeOptions />
             </div>
             <div className="howTo">
                 <h2>How to play</h2>

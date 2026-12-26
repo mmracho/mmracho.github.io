@@ -1,3 +1,5 @@
+import useTheme from '../theme.mjs';
+
 const LEVELS = [5, 4, 3, 2, 1];
 
 function LevelOptions({ levels, toggleLevel }) {
@@ -66,6 +68,23 @@ function ModeOptions({ mode, changeMode }) {
     );
 }
 
+const THEMES = { auto: 'Same as device', light: 'Light', dark: 'Dark' };
+
+function ThemeOptions() {
+    const [theme, changeTheme] = useTheme();
+    return (
+        <fieldset className="options">
+            <legend>Theme</legend>
+            {Object.entries(THEMES).map(([value, name]) => (
+                <label key={value} className="option">
+                    <input type="radio" name="theme" checked={theme === value} onChange={() => changeTheme(value)} />
+                    <span>{name}</span>
+                </label>
+            ))}
+        </fieldset>
+    );
+}
+
 const SPEAKER = 'M4 9v6h4l5 4V5L8 9z';
 const WAVES = 'M16 9c1.5 1.5 1.5 4.5 0 6M18.5 6.5c3 3 3 8 0 11';
 const CROSS = 'M17 9.5l5 5M22 9.5l-5 5';
@@ -84,4 +103,4 @@ function SoundOption({ sound, toggleSound }) {
     );
 }
 
-export { LevelOptions, LevelProgress, ModeOptions, SoundOption };
+export { LevelOptions, LevelProgress, ModeOptions, SoundOption, ThemeOptions };

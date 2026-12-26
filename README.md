@@ -14,6 +14,7 @@ It started in 2023 as a way for me to practice programming and test my own Japan
 - **Missed words:** words you skip or get wrong go on a list you can practice. A word leaves it once you get it right twice.
 - **Free play:** any word from your levels, for as long as you like.
 - **Sound:** each word is read aloud after you answer or skip it. You can turn this off.
+- **Dark mode:** follows your device's setting. To always have it light or dark, choose so under Theme on the start screen.
 
 Kanji and kana each have their own schedule, missed words and progress, because knowing how a word is read doesn't mean you know its kanji.
 
@@ -34,6 +35,7 @@ It is a [React](https://react.dev/) app built with [Vite](https://vite.dev/). Th
 - `src/game/fetchQuest.mjs` picks the questions and tiles, and checks answers.
 - `src/game/progress.mjs` holds the schedule, and saves progress, streaks and options in the browser.
 - `src/game/speak.mjs` reads words aloud.
+- `src/theme.mjs` switches between light and dark. The colors of both are at the top of `src/index.css`.
 - The `.jsx` files in `src/components` only draw the screens.
 - `src/data` holds the words and the data made from them by `scripts`.
 

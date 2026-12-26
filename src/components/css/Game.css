@@ -62,7 +62,7 @@ h2 {
     justify-content: center;
     min-width: 48px;
     min-height: 48px;
-    background: white;
+    background: var(--paper);
     border: 2px solid var(--green);
     border-radius: 6px;
     white-space: nowrap;
@@ -79,12 +79,12 @@ h2 {
 
 .option:hover span,
 .btn:hover {
-    background: var(--shade);
+    background: var(--hover);
 }
 
 .option input:checked + span {
-    background: var(--green);
-    color: white;
+    background: var(--fill);
+    color: var(--on-fill);
 }
 
 .sound svg {
@@ -98,13 +98,13 @@ h2 {
 
 .btnMain {
     padding: 0 34px;
-    background: var(--red);
-    border-color: var(--red);
-    color: white;
+    background: var(--main);
+    border-color: var(--main);
+    color: var(--on-main);
 }
 
 .btnMain:hover {
-    background: var(--red-dark);
+    background: var(--main-hover);
 }
 
 .buttons {
@@ -123,7 +123,7 @@ h2 {
     display: grid;
     gap: 10px;
     padding: 14px;
-    background: white;
+    background: var(--paper);
     border: 2px solid var(--green);
     border-radius: 6px;
 }
@@ -168,13 +168,13 @@ h2 {
 .levelRow {
     display: flex;
     height: 46px;
-    background: white;
+    background: var(--paper);
     border: 2px solid var(--green);
     border-radius: 6px;
 }
 
 .level:hover .levelRow {
-    background: var(--shade);
+    background: var(--hover);
 }
 
 .levelName {
@@ -186,8 +186,8 @@ h2 {
 }
 
 .level input:checked + .levelRow .levelName {
-    background: var(--green);
-    color: white;
+    background: var(--fill);
+    color: var(--on-fill);
 }
 
 .levelProgress {
@@ -214,12 +214,12 @@ h2 {
 
 .bar .mastered,
 .barKey .mastered::before {
-    background: var(--green);
+    background: var(--fill);
 }
 
 .bar .started,
 .barKey .started::before {
-    background: repeating-linear-gradient(135deg, var(--green) 0 2px, var(--page) 2px 5px);
+    background: repeating-linear-gradient(135deg, var(--fill) 0 2px, var(--page) 2px 5px);
 }
 
 .barKey {
@@ -263,7 +263,7 @@ h2 {
     background:
         repeating-linear-gradient(90deg, var(--guide) 0, var(--guide) 4px, transparent 4px, transparent 8px) 0 50% / 100% 1px no-repeat,
         repeating-linear-gradient(var(--guide) 0, var(--guide) 4px, transparent 4px, transparent 8px) 50% 0 / 1px 100% no-repeat,
-        white;
+        var(--paper);
     font: 600 calc(var(--size) * 0.66) / 1 var(--handwriting);
 }
 
@@ -393,7 +393,7 @@ h2 {
 .rightAnswer {
     --size: 84px;
     margin-bottom: 24px;
-    color: var(--green);
+    color: var(--fill);
 }
 
 .rightAnswer p {
@@ -412,10 +412,10 @@ h2 {
 .choices button {
     width: 100%;
     height: 118px;
-    background: white;
-    border: 2px solid var(--ink);
+    background: var(--tile);
+    border: 2px solid var(--tile-edge);
     border-radius: 6px;
-    box-shadow: 0 4px 0 var(--ink);
+    box-shadow: 0 4px 0 var(--tile-edge);
     font: 600 46px/1 var(--handwriting);
 }
 
@@ -429,11 +429,12 @@ h2 {
 }
 
 .choices button:hover {
-    background: var(--shade);
+    background: var(--hover);
 }
 
 .choices button[aria-pressed="true"] {
-    background: #b9dccd;
+    background: var(--picked);
+    color: var(--on-picked);
     box-shadow: none;
     transform: translateY(4px);
 }
@@ -482,7 +483,7 @@ h2 {
     table-layout: fixed;
     border-collapse: collapse;
     border: 2px solid var(--line);
-    background: white;
+    background: var(--paper);
     text-align: left;
 }
 
