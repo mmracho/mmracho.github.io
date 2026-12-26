@@ -16,14 +16,14 @@ Words are in `src/data/vocab.json`, one per line: `[kanji, kana, meaning, JLPT l
 After adding words, run `python scripts/build_radicals.py` so that new kanji get similar-looking choices.
 
 ## Missed words
-Each browser keeps a score per word, explained in `src/components/javascript/progress.mjs`. Scores are tied to a word's kanji, kana and level, so changing one of those in `vocab.json` resets that word.
+Each browser keeps a score per word, explained in `src/game/progress.mjs`. Scores are tied to a word's kanji, kana and level, so changing one of those in `vocab.json` resets that word.
 
 The highest streak and the chosen levels and mode are kept in the browser too.
 
 ## How the code is laid out
-- `src/components/javascript/useGame.mjs` holds the rules: what each button does and what is on screen.
-- `src/components/javascript/fetchQuest.mjs` picks the questions and tiles, and checks answers.
-- `src/components/javascript/progress.mjs` saves scores and the highest streak.
+- `src/game/useGame.mjs` holds the rules: what each button does and what is on screen.
+- `src/game/fetchQuest.mjs` picks the questions and tiles, and checks answers.
+- `src/game/progress.mjs` saves scores and the highest streak.
 - The `.jsx` files in `src/components` only draw the screens.
 
 ## Running it on your computer

@@ -1,8 +1,9 @@
 {
-  "plugins": ["react", "oxc", "eslint"],
+  "plugins": ["react", "jsx-a11y", "oxc", "eslint"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/exhaustive-deps": "warn"
+    "react/exhaustive-deps": "warn",
+    "jsx-a11y/prefer-tag-over-role": "off"
   },
   "ignorePatterns": ["build"]
 }

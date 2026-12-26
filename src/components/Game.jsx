@@ -4,7 +4,7 @@ import MissedWords from './MissedWords.jsx';
 import NextWord from './NextWord.jsx';
 import QuestionScreen from './QuestionScreen.jsx';
 import StartScreen from './StartScreen.jsx';
-import useGame from './javascript/useGame.mjs';
+import useGame from '../game/useGame.mjs';
 
 // Red pen marks, as a teacher would draw them.
 const CIRCLE = 'M50 10C22 10 10 32 11 52c1 24 20 38 41 37 24-1 38-19 37-41C88 24 70 9 46 13';
