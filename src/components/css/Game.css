@@ -197,7 +197,7 @@ h2 {
 
 .bar .started,
 .barKey .started::before {
-    background: #a5d2bf;
+    background: repeating-linear-gradient(135deg, var(--green) 0 2px, var(--page) 2px 5px);
 }
 
 .barKey {
@@ -571,7 +571,7 @@ h2 {
     }
 
     /* Phones have little height, so the question comes right after the
-       options: the other toolbar buttons move below it. */
+       options: QuestionScreen puts the other toolbar buttons below it. */
     .play {
         display: flex;
         flex-wrap: wrap;
@@ -579,8 +579,7 @@ h2 {
     }
 
     .play > *,
-    .toolbar .options,
-    .toolbar .buttons {
+    .toolbar .options {
         flex: 1 1 100%;
         min-width: 0;
     }
@@ -597,13 +596,8 @@ h2 {
         min-height: 44px;
     }
 
-    .toolbar .buttons {
-        order: 1;
-        margin: 8px 0 0;
-    }
-
-    .scores {
-        order: 2;
+    .play > .buttons {
+        margin-top: 8px;
     }
 
     .toolbar ~ .notice,
@@ -612,9 +606,10 @@ h2 {
         line-height: 1.35;
     }
 
-    /* Shares its row with the sound switch. */
+    /* Shares its row with the sound switch. Wraps when the text is spaced out. */
     .toolbar .modes {
         flex: 1 1 0;
+        flex-wrap: wrap;
     }
 
     .toolbar .sound {
@@ -688,7 +683,8 @@ h2 {
         font-size: 28px;
     }
 
-    /* Stays in view when the screen is too short for all of it. */
+    /* Stays in view when the screen is too short for all of it.
+       The scroll-padding in index.css keeps it from covering what has focus. */
     .setup .buttons,
     .question .buttons {
         position: sticky;
@@ -737,5 +733,37 @@ h2 {
 
     .modes span {
         font-size: 14px;
+    }
+}
+
+/* High contrast themes replace all background colors, which would hide what
+   is selected and how far the bars are filled. */
+@media (forced-colors: active) {
+    .option input:checked + span,
+    .level input:checked + .levelRow .levelName,
+    .choices button[aria-pressed="true"] {
+        forced-color-adjust: none;
+        background: Highlight;
+        border-color: Highlight;
+        color: HighlightText;
+        outline-color: CanvasText;
+    }
+
+    .bar .mastered,
+    .bar .started,
+    .barKey span::before {
+        forced-color-adjust: none;
+        background: Canvas;
+        border-color: CanvasText;
+    }
+
+    .bar .mastered,
+    .barKey .mastered::before {
+        background: CanvasText;
+    }
+
+    .bar .started,
+    .barKey .started::before {
+        background: repeating-linear-gradient(135deg, CanvasText 0 2px, Canvas 2px 5px);
     }
 }

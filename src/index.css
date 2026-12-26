@@ -18,6 +18,12 @@
     :root {
         --gutter: 16px;
     }
+
+    /* The height of the buttons that stick to the bottom, with room for the
+       focus outline: what gets focus scrolls to above them. */
+    html {
+        scroll-padding-bottom: 70px;
+    }
 }
 
 body {
