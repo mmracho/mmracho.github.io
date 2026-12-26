@@ -6,6 +6,7 @@ import {
 
 const NO_LEVEL = "Please select at least one JLPT level.";
 const DOUBLE_TAP = 500; // ms
+const MISSED_WORDS = 'missed words'; // marks the browser history entry of the list and practice
 
 // The rules of the game: what is on screen and what each button does.
 // The components only draw what this returns.
@@ -21,7 +22,7 @@ function useGame() {
     const [notice, setNotice] = useState('');
     const [scores, setScores] = useState(loadScores);
     const [failed, setFailed] = useState(false); // the current question no longer counts as known
-    const [listOpen, setListOpen] = useState(false);
+    const [listOpen, setListOpen] = useState(() => history.state === MISSED_WORDS);
     const [paused, setPaused] = useState(null); // the game to return to while practicing missed words
     const recent = useRef([]); // ids of the words asked, latest first
     const lastSkip = useRef(-Infinity); // when Skip last worked
@@ -93,6 +94,25 @@ function useGame() {
         setFailed(paused.failed);
         setPaused(null);
     }
+
+    // The list and practice share one step in the browser history, so the
+    // browser's Back button returns to the game instead of leaving the site.
+    const inMissedWords = listOpen || paused !== null;
+    useEffect(() => {
+        if (inMissedWords === (history.state === MISSED_WORDS)) return;
+        if (inMissedWords) history.pushState(MISSED_WORDS, '');
+        else history.back();
+    }, [inMissedWords]);
+
+    // Runs after every render, because stopPractice needs the latest state.
+    useEffect(() => {
+        const followHistory = () => {
+            if (paused) stopPractice();
+            setListOpen(history.state === MISSED_WORDS);
+        };
+        window.addEventListener('popstate', followHistory);
+        return () => window.removeEventListener('popstate', followHistory);
+    });
 
     const toggleLevel = (level) => {
         setNotice('');

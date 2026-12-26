@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Game from './Game.jsx';
 import { fetchQuest } from './javascript/fetchQuest.mjs';
@@ -23,6 +23,7 @@ const streaks = () => ['Highest streak', 'Current streak']
 
 beforeEach(() => {
     localStorage.clear();
+    history.replaceState(null, '');
     fetchQuest.mockReset().mockReturnValue(quest);
     render(<Game />);
 });
@@ -135,6 +136,7 @@ test('lists missed words between visits', () => {
     click('Back');
     click('Skip');
     cleanup();
+    history.replaceState(null, '');
     render(<Game />);
     click('Missed words (1)');
     expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual(['犬', 'いぬ', 'dog', 'N5']);
@@ -244,6 +246,7 @@ test('a mode chosen while practicing is not kept', () => {
     userEvent.click(screen.getByLabelText('Solve for kana'));
     cleanup();
     render(<Game />);
+    click('Back');
     expect(screen.getByLabelText('Solve for kanji')).toBeChecked();
 });
 
@@ -271,4 +274,43 @@ test('the next word is read aloud after a right answer only', () => {
     solve();
     expect(screen.getByText(/Next word/)).toHaveTextContent('Next word: いぬ, dog');
     expect(screen.getByText(/Next word/).closest('[role="status"]')).toContainElement(screen.getByLabelText('Correct'));
+});
+
+// Moves through the browser history, as its Back and Forward buttons do.
+const browserGo = (steps) => act(() => new Promise(resolve => {
+    window.addEventListener('popstate', resolve, { once: true });
+    history.go(steps);
+}));
+
+test("the browser's Back and Forward buttons close and open the missed words", async () => {
+    start();
+    miss();
+    click('Missed words (1)');
+    await browserGo(-1);
+    expect(screen.getByRole('heading', { name: 'いぬ' })).toBeInTheDocument();
+    expect(answer()).toBe('太');
+    await browserGo(1);
+    expect(screen.getByRole('heading', { name: 'Missed words' })).toBeInTheDocument();
+});
+
+test("the browser's Back button stops practice", async () => {
+    start();
+    miss();
+    click('Missed words (1)');
+    click('Practice');
+    await browserGo(-1);
+    expect(screen.queryByRole('button', { name: 'Stop practice' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Missed words (1)' })).toBeInTheDocument();
+});
+
+test('closing the missed words leaves no extra step in the browser history', async () => {
+    const steps = history.length;
+    click('Missed words (0)');
+    expect(history.state).not.toBeNull();
+    const moved = new Promise(resolve => { window.addEventListener('popstate', resolve, { once: true }); });
+    click('Back');
+    await act(() => moved);
+    expect(history.state).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Welcome!' })).toBeInTheDocument();
+    expect(history.length).toBeLessThanOrEqual(steps + 1);
 });
