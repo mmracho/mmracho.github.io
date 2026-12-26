@@ -18,7 +18,7 @@ After adding words, run `python scripts/build_radicals.py` so that new kanji get
 ## Missed words
 Each browser keeps a score per word, explained in `src/game/progress.mjs`. Scores are tied to a word's kanji, kana and level, so changing one of those in `vocab.json` resets that word.
 
-The highest streak and the chosen levels and mode are kept in the browser too.
+The highest streak and the chosen levels, mode and sound setting are kept in the browser too.
 
 ## How the code is laid out
 - `src/game/useGame.mjs` holds the rules: what each button does and what is on screen.

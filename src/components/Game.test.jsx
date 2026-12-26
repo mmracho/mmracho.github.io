@@ -354,6 +354,25 @@ describe('reading words aloud', () => {
         expect(said()).toEqual(['わたくし ja-JP']);
     });
 
+    test('only on request while the sound is off, also on the next visit', () => {
+        start();
+        userEvent.click(screen.getByRole('checkbox', { name: 'Read words aloud' }));
+        expect(speechSynthesis.cancel).toHaveBeenCalled();
+        solve();
+        expect(said()).toEqual([]);
+        click('Hear last word');
+        expect(said()).toEqual(['いぬ ja-JP']);
+        cleanup();
+        render(<Game />);
+        click('Start');
+        expect(screen.getByRole('checkbox', { name: 'Read words aloud' })).not.toBeChecked();
+        solve();
+        expect(said()).toHaveLength(1);
+        userEvent.click(screen.getByRole('checkbox', { name: 'Read words aloud' }));
+        solve();
+        expect(said()).toHaveLength(2);
+    });
+
     test('a new word replaces the one still being read', () => {
         start();
         speechSynthesis.speaking = true;
@@ -368,4 +387,5 @@ test('the game works without a voice', () => {
     solve();
     expect(streaks()).toEqual([1, 1]);
     expect(screen.queryByRole('button', { name: 'Hear last word' })).toBeNull();
+    expect(screen.queryByLabelText('Read words aloud')).toBeNull();
 });

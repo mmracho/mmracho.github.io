@@ -3,7 +3,7 @@ import { fetchPractice, fetchQuest, isCorrect, missedWords } from './fetchQuest.
 import {
     loadHighestStreak, loadOptions, loadScores, saveHighestStreak, saveOptions, saveScores, updateScore, wordId,
 } from './progress.mjs';
-import { canSpeak, speak } from './speak.mjs';
+import { canSpeak, speak, stopSpeaking } from './speak.mjs';
 
 const NO_LEVEL = "Please select at least one JLPT level.";
 const DOUBLE_TAP = 500; // ms
@@ -14,12 +14,13 @@ const MISSED_WORDS = 'missed words'; // marks the browser history entry of the l
 function useGame() {
     const [mode, setMode] = useState(() => loadOptions().mode); // the side being solved: 'kanji' or 'kana'
     const [levels, setLevels] = useState(() => loadOptions().levels);
+    const [sound, setSound] = useState(() => loadOptions().sound); // read words aloud without being asked
     const [quest, setQuest] = useState(null);
     const [picks, setPicks] = useState([]); // indexes of the picked tiles, in order
     const [currentStreak, setCurrentStreak] = useState(0);
     const [highestStreak, setHighestStreak] = useState(loadHighestStreak);
     const [skipped, setSkipped] = useState(null); // the question just skipped
-    const [lastWord, setLastWord] = useState(null); // the word last read aloud, in kana
+    const [lastWord, setLastWord] = useState(null); // the last word answered or skipped, in kana
     const [result, setResult] = useState(null); // { correct, id } of the last check; the id is new for every check
     const [notice, setNotice] = useState('');
     const [scores, setScores] = useState(loadScores);
@@ -37,7 +38,7 @@ function useGame() {
 
     // A mode chosen while practicing only lasts until practice ends.
     const lastingMode = paused ? paused.mode : mode;
-    useEffect(() => saveOptions({ levels, mode: lastingMode }), [levels, lastingMode]);
+    useEffect(() => saveOptions({ levels, mode: lastingMode, sound }), [levels, lastingMode, sound]);
 
     const choices = quest ? (mode === 'kanji' ? quest.choiceKanji : quest.choiceKana) : [];
     const answer = picks.map(index => choices[index]).join('');
@@ -127,7 +128,12 @@ function useGame() {
 
     const readAloud = (kana) => {
         setLastWord(kana);
-        speak(kana);
+        if (sound) speak(kana);
+    }
+
+    const toggleSound = () => {
+        if (sound) stopSpeaking();
+        setSound(!sound);
     }
 
     const skip = () => {
@@ -164,15 +170,16 @@ function useGame() {
     }
 
     return {
-        mode, levels, quest, picks, choices, answer, currentStreak, highestStreak, skipped, result, notice, missed, listOpen,
+        mode, levels, sound, quest, picks, choices, answer, currentStreak, highestStreak, skipped, result, notice, missed, listOpen,
         practicing: paused !== null,
+        canSpeak: canSpeak(),
         canHearLast: lastWord !== null && canSpeak(),
         hearLast: () => speak(lastWord),
         start: () => nextQuestion(0),
         openList: () => setListOpen(true),
         closeList: () => setListOpen(false),
         clearPicks: () => setPicks([]),
-        startPractice, stopPractice, toggleLevel, changeMode, togglePick, skip, checkAnswer,
+        startPractice, stopPractice, toggleLevel, changeMode, toggleSound, togglePick, skip, checkAnswer,
     };
 }
 

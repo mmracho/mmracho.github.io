@@ -1,5 +1,5 @@
 import NextWord from './NextWord.jsx';
-import { LevelOptions, ModeOptions } from './Options.jsx';
+import { LevelOptions, ModeOptions, SoundOption } from './Options.jsx';
 import Squares from './Squares.jsx';
 
 const ANSWER_SQUARES = 5; // always at least this many, so they don't give away the answer's length
@@ -13,6 +13,7 @@ function QuestionScreen({ game }) {
             <div className="toolbar">
                 <LevelOptions {...game} />
                 <ModeOptions {...game} />
+                {game.canSpeak && <SoundOption {...game} />}
                 <div className="buttons">
                     {game.canHearLast && <button type="button" className="btn" onClick={game.hearLast}>Hear last word</button>}
                     {practicing
