@@ -6,7 +6,7 @@ header {
     gap: 0 16px;
     min-height: 68px;
     padding: 0 var(--gutter);
-    background: var(--green);
+    background: var(--header);
     color: white;
 }
 
@@ -27,8 +27,8 @@ header a:focus-visible {
 .brand span {
     margin-right: 8px;
     padding: 4px 10px;
-    background: white;
-    color: var(--ink);
+    background: var(--badge);
+    color: #17332a;
     font-family: var(--handwriting);
     font-size: 23px;
 }

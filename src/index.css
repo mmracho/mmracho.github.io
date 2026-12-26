@@ -8,10 +8,51 @@
     --guide: #8cc4ae;
     --shade: #d3e9df;
     --page: #e9f5ef;
+    --paper: white;
+    --hover: var(--shade);
+    --header: var(--green);
+    --badge: white;
+    /* What is selected, and the right answer */
+    --fill: var(--green);
+    --on-fill: white;
+    /* Pen marks, and text in the same color */
     --red: #d3331f;
     --red-dark: #b02513;
+    /* Check, Next and Start */
+    --main: var(--red);
+    --main-hover: var(--red-dark);
+    --on-main: white;
+    --tile: white;
+    --tile-edge: var(--ink);
+    --picked: #b9dccd;
+    --on-picked: var(--ink);
     --handwriting: 'Klee One', cursive;
     --gutter: max(32px, calc(50vw - 548px));
+}
+
+/* The same notebook at night. theme.mjs decides when. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --ink: #e3f1ea;
+    --green: #4fa587;
+    --guide: #2f5a4b;
+    --shade: #1d352c;
+    --page: #0f1c17;
+    --paper: #172a23;
+    --hover: #2a4d40;
+    --header: #175c46;
+    --badge: #e3f1ea;
+    --fill: #7fd0b0;
+    --on-fill: #0f1c17;
+    --red: #ff7a66;
+    --red-dark: #ff9c8a;
+    --main: #ff8c78;
+    --main-hover: #ffa999;
+    --on-main: #2a0b05;
+    --tile: #1e372e;
+    --tile-edge: #66ad93;
+    --picked: var(--fill);
+    --on-picked: var(--on-fill);
 }
 
 @media screen and (max-width: 760px) {
