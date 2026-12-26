@@ -13,7 +13,7 @@ const CROSS = 'M22 22 78 78M78 22 22 78';
 function Game() {
     const game = useGame();
     const { mode, quest, result } = game;
-    const screen = game.listOpen ? 'list' : quest ? 'question' : 'start';
+    const screen = game.listOpen ? 'list' : quest?.isNew ? 'new word' : quest ? 'question' : 'start';
 
     // The button that was pressed is gone on the new screen, so keyboard and
     // screen reader users continue from its heading.
@@ -29,7 +29,7 @@ function Game() {
         <main ref={main}>
             {screen === 'list'
                 ? <MissedWords mode={mode} words={game.missed} onPractice={game.startPractice} onClose={game.closeList} />
-                : screen === 'question' ? <QuestionScreen game={game} /> : <StartScreen game={game} />}
+                : quest ? <QuestionScreen game={game} /> : <StartScreen game={game} />}
             <div role="status">
                 {result && (
                     <svg key={result.id} className="result" viewBox="0 0 100 100" role="img" aria-label={result.correct ? 'Correct' : 'Wrong'}>
@@ -39,7 +39,7 @@ function Game() {
                 {game.revealed && screen === 'question' && (
                     <span className="srOnly"> Right answer: <span lang="ja">{quest[mode]}</span></span>
                 )}
-                {result?.correct && screen === 'question' && <NextWord game={game} />}
+                {result?.correct && quest && screen !== 'list' && <NextWord game={game} />}
             </div>
         </main>
     );

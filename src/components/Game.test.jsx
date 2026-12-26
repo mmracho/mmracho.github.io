@@ -528,8 +528,10 @@ test('every recording in the list has its file', () => {
 
 describe("today's words", () => {
     const box = () => screen.getByRole('heading', { name: /^(Today|Done for today)$/ }).parentElement;
-    // Answers the question on screen, for any word.
+    const isNew = () => screen.queryByText('New word') !== null;
+    // Answers the next question, for any word.
     const solveAny = async () => {
+        while (isNew()) await next();
         const kana = screen.getByRole('heading', { level: 1 }).getAttribute('aria-label');
         const meaning = document.querySelector('.meaning').textContent;
         const tiles = screen.getAllByRole('listitem').map(item => item.textContent);
@@ -553,6 +555,12 @@ describe("today's words", () => {
         expect(box()).toHaveTextContent('0 to repeat 5 new');
         await click('Start today’s words');
         expect(left()).toBe(5);
+        for (let i = 0; i < 5; i++) {
+            expect(isNew()).toBe(true);
+            expect(left()).toBe(5);
+            await next();
+        }
+        expect(isNew()).toBe(false);
         await click('Skip');
         expect(left()).toBe(5); // a missed word stays until it is known twice
         for (let i = 0; i < 6; i++) await solveAny();
@@ -563,6 +571,62 @@ describe("today's words", () => {
         wait(1);
         act(() => { document.dispatchEvent(new Event('visibilitychange')); });
         expect(box()).toHaveTextContent('5 to repeat 5 new');
+    });
+
+    test('a new word is shown and read aloud, and does not count until it is asked', async () => {
+        const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+        vi.stubGlobal('SpeechSynthesisUtterance', class {});
+        vi.stubGlobal('speechSynthesis', { speak: vi.fn(), cancel: vi.fn(), resume: vi.fn() });
+        const read = () => play.mock.calls.length + speechSynthesis.speak.mock.calls.length;
+        await userEvent.click(screen.getByLabelText('N5'));
+        await click('Start today’s words');
+        const heading = screen.getByRole('heading', { level: 1 });
+        const kanji = heading.getAttribute('aria-label');
+        expect(words.some(word => word.kanji === kanji && word.JLPT === 5)).toBe(true);
+        expect(heading).toHaveFocus();
+        expect(read()).toBe(1);
+        await click('Hear it again');
+        expect(read()).toBe(2);
+        expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+        await click('Next'); // a double tap on Start
+        expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(kanji);
+        await next();
+        expect(screen.getByRole('heading', { level: 1 })).not.toHaveAccessibleName(kanji);
+        expect(screen.getByText(/New word:/).closest('[role="status"]')).toBeInTheDocument();
+        await click('Stop');
+        expect(box()).toHaveTextContent('0 to repeat 5 new');
+        expect(localStorage.getItem('vocab-game.daily.kanji')).toBeNull();
+        vi.unstubAllGlobals();
+    });
+
+    test('a new word is read after the word just answered', async () => {
+        const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+        vi.stubGlobal('speechSynthesis', undefined); // so only recordings are read
+        const name = ({ kanji, kana }) => `${kanji}【${kana}】`;
+        const due = words.filter(word => word.JLPT === 5 && speech.recorded.includes(name(word))).slice(0, 5);
+        localStorage.setItem('vocab-game.words.kanji',
+            JSON.stringify(Object.fromEntries(due.map(word => [wordId(word), { score: 1, due: today() }]))));
+        cleanup();
+        render(<Game />);
+        await userEvent.click(screen.getByLabelText('N5'));
+        const random = vi.spyOn(Math, 'random').mockReturnValue(0.999); // a due word first, then a new one
+        await click('Start today’s words');
+        random.mockRestore();
+        expect(isNew()).toBe(false);
+        await solveAny();
+        expect(isNew()).toBe(true);
+        expect(screen.getByLabelText('Correct')).toBeInTheDocument();
+        const [player] = play.mock.contexts;
+        const played = () => decodeURIComponent(new URL(player.src).pathname);
+        expect(due.map(word => `/audio/${name(word)}.mp3`)).toContain(played());
+        const shown = {
+            kanji: screen.getByRole('heading', { level: 1 }).getAttribute('aria-label'),
+            kana: document.querySelector('.newKana').textContent,
+        };
+        player.onended();
+        if (speech.recorded.includes(name(shown))) expect(played()).toBe(`/audio/${name(shown)}.mp3`);
+        else expect(play).toHaveBeenCalledTimes(1);
+        vi.unstubAllGlobals();
     });
 
     test('counts repeated words, and free play leaves known words where they are', async () => {
@@ -691,9 +755,10 @@ describe("today's words and levels", () => {
         await click('Start today’s words');
         expect(screen.queryByLabelText('N5')).toBeNull();
         expect(screen.queryByLabelText(KANA)).toBeNull();
-        await solve();
+        while (screen.queryByText('New word')) await next();
+        await click('Skip');
         await click('Stop');
         expect(screen.getByRole('heading', { name: 'Welcome!' })).toHaveFocus();
-        expect(box()).toHaveTextContent('0 to repeat 5 new');
+        expect(box()).toHaveTextContent('2 to repeat 4 new');
     });
 });
