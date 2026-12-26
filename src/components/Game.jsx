@@ -28,7 +28,7 @@ function Game() {
     return (
         <main ref={main}>
             {screen === 'list'
-                ? <MissedWords words={game.missed} onPractice={game.startPractice} onClose={game.closeList} />
+                ? <MissedWords mode={mode} words={game.missed} onPractice={game.startPractice} onClose={game.closeList} />
                 : screen === 'question' ? <QuestionScreen game={game} /> : <StartScreen game={game} />}
             <div role="status">
                 {result && (

@@ -9,7 +9,7 @@ const FLOWER = 'M50 50c3-7 12-3 10 5-3 11-19 11-23 0-4-14 9-25 23-21 17 4 22 24 
 
 const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`;
 
-function Today({ daily: { due, fresh, started, repeated, tomorrow }, levels, onStart, notice }) {
+function Today({ mode, daily: { due, fresh, started, repeated, tomorrow }, levels, onStart, notice }) {
     const isDone = levels.length > 0 && due + fresh === 0;
     const did = [
         repeated > 0 && `repeated ${count(repeated, 'word')}`,
@@ -17,7 +17,7 @@ function Today({ daily: { due, fresh, started, repeated, tomorrow }, levels, onS
     ].filter(Boolean).join(' and ');
     return (
         <div className="today">
-            <h2>{isDone ? 'Done for today' : 'Today'}</h2>
+            <h2>{isDone ? `Done for today in ${mode}` : `Today in ${mode}`}</h2>
             {isDone ? (
                 <p>
                     {did ? `You ${did}.` : 'No words to repeat.'}
@@ -68,6 +68,7 @@ function StartScreen({ game }) {
             <div className="howTo">
                 <h2>How to play</h2>
                 <p>Select boxes to fill in the answer, then press Check. If it's wrong, you see the right answer.</p>
+                <p>Kanji and kana each have their own words for today, schedule and progress. Switch between them under Mode.</p>
                 <p>Today’s words are the ones due, plus up to {NEW_PER_DAY} new ones. Free play asks any word, for as long as you like. Skipping or switching modes resets your current streak. Your highest streak is saved in this browser.</p>
                 <p>A word you know comes back after 1 day, then after 3, 7, 14 and 30 days. If you miss it, it starts again.</p>
                 <p>A word is mastered when you still know it after the 14-day gap. That takes at least 25 days.</p>

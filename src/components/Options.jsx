@@ -14,11 +14,11 @@ function LevelOptions({ levels, toggleLevel }) {
     );
 }
 
-// The same choice as LevelOptions, with the player's progress in each level.
-function LevelProgress({ levels, toggleLevel, progress }) {
+// The same choice as LevelOptions, with the player's progress in each level in this mode.
+function LevelProgress({ mode, levels, toggleLevel, progress }) {
     return (
         <fieldset className="levels">
-            <legend>JLPT level and words mastered</legend>
+            <legend>JLPT level and words mastered in {mode}</legend>
             {LEVELS.map(level => {
                 const { total, mastered, started } = progress[level];
                 return (

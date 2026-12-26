@@ -34,7 +34,8 @@ function QuestionScreen({ game }) {
         <div className="play">
             <div className="toolbar">
                 <LevelOptions {...game} />
-                <ModeOptions {...game} />
+                {/* Practice is about the words missed in this mode. */}
+                {!practicing && <ModeOptions {...game} />}
                 <SoundOption {...game} />
                 {!onPhone && moreButtons}
             </div>
