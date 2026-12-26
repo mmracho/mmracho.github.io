@@ -1,4 +1,7 @@
-import { fetchDaily, fetchPractice, fetchQuest, isCorrect, missedWords, words, radicals } from './fetchQuest.mjs';
+import otherReadings from '../data/readings.json';
+import {
+    canSpell, fetchDaily, fetchPractice, fetchQuest, getChoiceKana, isCorrect, missedWords, words, radicals,
+} from './fetchQuest.mjs';
 import { today, updateScore, wordId } from './progress.mjs';
 
 const setDay = (days) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 1 + days, 12) });
@@ -125,4 +128,26 @@ test("today's words are the due ones on the selected levels, then new ones", () 
     expect(fresh.JLPT).toBe(5);
     expect(wordId(fetchDaily([5], scores, [wordId(a)], 0))).toBe(wordId(a));
     expect(fetchDaily([5], updateScore({}, b, true), [], 0)).toBeNull();
+});
+
+test('kana tiles include close ones, e.g. か and が', () => {
+    const find = (kanji) => words.find(word => word.kanji === kanji);
+    const tiles = (kanji) => new Set(Array.from({ length: 50 }, () => getChoiceKana(find(kanji))).flat());
+    expect(tiles('学校')).toEqual(new Set('がっこうかごつお')); // がっこう
+    expect([...tiles('建物')]).toEqual(expect.arrayContaining([...'だでまぬうっ'])); // たてもの
+});
+
+test('kana tiles never spell another reading of the word', () => {
+    // Without the check, 入口 (いりくち) would often get ぐ, and いりぐち is right too.
+    expect(otherReadings['入口【いりくち】']).toContain('いりぐち');
+    const spelled = [];
+    for (const word of words) {
+        const others = otherReadings[`${word.kanji}【${word.kana}】`] ?? [];
+        for (let i = 0; others.length > 0 && i < 10; i++) {
+            const choiceKana = getChoiceKana(word);
+            expect(choiceKana).toHaveLength(word.kana.length * 2);
+            spelled.push(...others.filter(reading => canSpell(reading, choiceKana)));
+        }
+    }
+    expect(spelled).toEqual([]);
 });
