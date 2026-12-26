@@ -354,6 +354,31 @@ h2 {
     color: var(--red-dark);
 }
 
+/* The right answer covers the tiles and keeps their space, so that nothing moves. */
+.tiles {
+    display: grid;
+}
+
+.tiles > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+
+.tilesRevealed .choices {
+    visibility: hidden;
+}
+
+.rightAnswer {
+    --size: 84px;
+    margin-bottom: 24px;
+    color: var(--green);
+}
+
+.rightAnswer p {
+    margin-bottom: 6px;
+    font-size: 14px;
+}
+
 .choices {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -665,6 +690,15 @@ h2 {
     .choices {
         gap: 8px;
         margin-bottom: 6px;
+    }
+
+    .rightAnswer {
+        --size: 42px;
+        margin-bottom: 6px;
+    }
+
+    .rightAnswer p {
+        margin-bottom: 2px;
     }
 
     .choices button {

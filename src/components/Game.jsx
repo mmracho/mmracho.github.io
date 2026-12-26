@@ -12,7 +12,7 @@ const CROSS = 'M22 22 78 78M78 22 22 78';
 
 function Game() {
     const game = useGame();
-    const { quest, result } = game;
+    const { mode, quest, result } = game;
     const screen = game.listOpen ? 'list' : quest ? 'question' : 'start';
 
     // The button that was pressed is gone on the new screen, so keyboard and
@@ -35,6 +35,9 @@ function Game() {
                     <svg key={result.id} className="result" viewBox="0 0 100 100" role="img" aria-label={result.correct ? 'Correct' : 'Wrong'}>
                         <path d={result.correct ? CIRCLE : CROSS} />
                     </svg>
+                )}
+                {game.revealed && screen === 'question' && (
+                    <span className="srOnly"> Right answer: <span lang="ja">{quest[mode]}</span></span>
                 )}
                 {result?.correct && screen === 'question' && <NextWord game={game} />}
             </div>

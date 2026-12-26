@@ -1,7 +1,7 @@
 // What the player knows: one score per word, saved in this browser.
 //   below 0: missed. The word is on the review list and comes back sooner.
 //   above 0: known. Each point halves how often the word comes up.
-// A miss sets the score to MISSED; each right first try adds a point, so a
+// A miss sets the score to MISSED; each right answer adds a point, so a
 // missed word leaves the list after two of them. At MAX_SCORE it is mastered.
 const SCORES_KEY = 'vocab-game.scores';
 const STREAK_KEY = 'vocab-game.highestStreak';
