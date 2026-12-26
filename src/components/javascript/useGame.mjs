@@ -3,6 +3,7 @@ import { fetchPractice, fetchQuest, isCorrect, missedWords } from './fetchQuest.
 import { loadHighestStreak, loadScores, saveHighestStreak, saveScores, updateScore, wordId } from './progress.mjs';
 
 const NO_LEVEL = "Please select at least one JLPT level.";
+const DOUBLE_TAP = 500; // ms
 
 // The rules of the game: what is on screen and what each button does.
 // The components only draw what this returns.
@@ -21,6 +22,7 @@ function useGame() {
     const [listOpen, setListOpen] = useState(false);
     const [paused, setPaused] = useState(null); // the game to return to while practicing missed words
     const recent = useRef([]); // ids of the words asked, latest first
+    const lastSkip = useRef(-Infinity); // when Skip last worked
 
     useEffect(() => {
         if (!result) return;
@@ -96,7 +98,10 @@ function useGame() {
     }
 
     const skip = () => {
+        // The second tap of a double tap would mark the next word as missed.
+        if (performance.now() - lastSkip.current < DOUBLE_TAP) return;
         if (!nextQuestion(0, updateScore(scores, quest, false))) return;
+        lastSkip.current = performance.now();
         setSkipped(quest);
         // The last missed word comes straight back, with its answer still on screen.
         setFailed(paused !== null && missed.length === 1);

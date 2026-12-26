@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import './css/Game.css';
 import MissedWords from './MissedWords.jsx';
 import QuestionScreen from './QuestionScreen.jsx';
@@ -11,12 +12,23 @@ const CROSS = 'M22 22 78 78M78 22 22 78';
 function Game() {
     const game = useGame();
     const { quest, result } = game;
+    const screen = game.listOpen ? 'list' : quest ? 'question' : 'start';
+
+    // The button that was pressed is gone on the new screen, so keyboard and
+    // screen reader users continue from its heading.
+    const main = useRef(null);
+    const shownScreen = useRef(screen);
+    useEffect(() => {
+        if (shownScreen.current === screen) return;
+        shownScreen.current = screen;
+        main.current.querySelector('h1').focus();
+    }, [screen]);
 
     return (
-        <main>
-            {game.listOpen
+        <main ref={main}>
+            {screen === 'list'
                 ? <MissedWords words={game.missed} onPractice={game.startPractice} onClose={game.closeList} />
-                : quest ? <QuestionScreen game={game} /> : <StartScreen game={game} />}
+                : screen === 'question' ? <QuestionScreen game={game} /> : <StartScreen game={game} />}
             <div role="status">
                 {result && (
                     <svg className="result" viewBox="0 0 100 100" role="img" aria-label={result.correct ? 'Correct' : 'Wrong'}>

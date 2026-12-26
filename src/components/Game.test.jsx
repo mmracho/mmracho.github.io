@@ -199,3 +199,30 @@ test('the question from before practice counts as just asked', () => {
     click('Skip');
     expect(fetchQuest.mock.calls.at(-1)[2][0]).toMatch(/^猫/);
 });
+
+test('a double tap on Skip does not count against the next word', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    start();
+    fetchQuest.mockReturnValue(quest);
+    click('Skip');
+    now.mockReturnValue(1200);
+    click('Skip');
+    expect(screen.getByRole('button', { name: 'Missed words (1)' })).toBeInTheDocument();
+    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.scores')))).toEqual(['犬|いぬ|5']);
+    now.mockReturnValue(1600);
+    click('Skip');
+    expect(Object.keys(JSON.parse(localStorage.getItem('vocab-game.scores')))).toHaveLength(2);
+    now.mockRestore();
+});
+
+test('focus moves to the heading of a new screen', () => {
+    expect(document.body).toHaveFocus();
+    start();
+    expect(screen.getByRole('heading', { name: 'いぬ' })).toHaveFocus();
+    click('Skip');
+    expect(screen.getByRole('button', { name: 'Skip' })).toHaveFocus();
+    click('Missed words (1)');
+    expect(screen.getByRole('heading', { name: 'Missed words' })).toHaveFocus();
+    click('Back');
+    expect(screen.getByRole('heading', { name: 'いぬ' })).toHaveFocus();
+});

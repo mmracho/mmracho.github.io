@@ -9,6 +9,11 @@ h1 {
     line-height: 1.1;
 }
 
+/* Takes focus when a new screen opens, but is not a control. */
+h1:focus {
+    outline: none;
+}
+
 h2 {
     font-size: 19px;
 }
