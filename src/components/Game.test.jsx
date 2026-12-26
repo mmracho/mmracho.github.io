@@ -156,23 +156,36 @@ test('shows the words mastered and started in each level', async () => {
         cleanup();
         render(<Game />);
     };
-    expect(count()).toHaveAccessibleDescription(`0 of ${total}`);
+    expect(count()).toHaveAccessibleDescription(`0 of ${total}, 0 started`);
     expect(widths()).toEqual([0, 0]);
     await start();
     await solve();
     await solve();
     restart();
-    expect(count()).toHaveAccessibleDescription(`0 of ${total}`);
+    expect(count()).toHaveAccessibleDescription(`0 of ${total}, 1 started`);
     expect(widths()[1]).toBeCloseTo(100 / total);
     await click('Start');
     await solve();
     restart();
-    expect(count()).toHaveAccessibleDescription(`1 of ${total}`);
+    expect(count()).toHaveAccessibleDescription(`1 of ${total}, 0 started`);
     expect(widths()).toEqual([expect.closeTo(100 / total), 0]);
     await click('Start');
     await miss();
     restart();
-    expect(count()).toHaveAccessibleDescription(`0 of ${total}`);
+    expect(count()).toHaveAccessibleDescription(`0 of ${total}, 1 started`);
+});
+
+test('reaches the other buttons in the order they are shown', async () => {
+    const isAfter = (a, b) => Boolean(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const button = (name) => screen.getByRole('button', { name });
+    await start();
+    expect(isAfter(button('Missed words (0)'), button('Check'))).toBe(false);
+    cleanup();
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    render(<Game />);
+    await click('Start');
+    expect(isAfter(button('Missed words (0)'), button('Check'))).toBe(true);
+    vi.unstubAllGlobals();
 });
 
 test('only a right first try counts as knowing the word', async () => {

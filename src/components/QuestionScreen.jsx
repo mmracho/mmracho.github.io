@@ -1,12 +1,34 @@
+import { useSyncExternalStore } from 'react';
 import NextWord from './NextWord.jsx';
 import { LevelOptions, ModeOptions, SoundOption } from './Options.jsx';
 import Squares from './Squares.jsx';
 
 const ANSWER_SQUARES = 5; // always at least this many, so they don't give away the answer's length
 
+// The same width as in the stylesheets.
+const phoneQuery = () => window.matchMedia?.('(max-width: 760px)');
+const isPhone = () => phoneQuery()?.matches ?? false;
+const watchPhone = (onChange) => {
+    const query = phoneQuery();
+    query?.addEventListener?.('change', onChange);
+    return () => query?.removeEventListener?.('change', onChange);
+}
+
 function QuestionScreen({ game }) {
     const { mode, quest, picks, choices, answer, skipped, missed, practicing } = game;
     const prompt = [...(mode === 'kanji' ? quest.kana : quest.kanji)];
+
+    // On phones these sit below the question. Moving them here instead of with
+    // CSS keeps the order for keyboards and screen readers the same as on screen.
+    const onPhone = useSyncExternalStore(watchPhone, isPhone);
+    const moreButtons = (
+        <div className="buttons">
+            {game.canHearLast && <button type="button" className="btn" onClick={game.hearLast}>Hear last word</button>}
+            {practicing
+                ? <button type="button" className="btn" onClick={game.stopPractice}>Stop practice</button>
+                : <button type="button" className="btn" onClick={game.openList}>Missed words ({missed.length})</button>}
+        </div>
+    );
 
     return (
         <div className="play">
@@ -14,12 +36,7 @@ function QuestionScreen({ game }) {
                 <LevelOptions {...game} />
                 <ModeOptions {...game} />
                 <SoundOption {...game} />
-                <div className="buttons">
-                    {game.canHearLast && <button type="button" className="btn" onClick={game.hearLast}>Hear last word</button>}
-                    {practicing
-                        ? <button type="button" className="btn" onClick={game.stopPractice}>Stop practice</button>
-                        : <button type="button" className="btn" onClick={game.openList}>Missed words ({missed.length})</button>}
-                </div>
+                {!onPhone && moreButtons}
             </div>
             {game.notice && <p role="alert" className="notice">{game.notice}</p>}
             <div role="status">
@@ -57,6 +74,7 @@ function QuestionScreen({ game }) {
                     </div>
                 </section>
             </div>
+            {onPhone && moreButtons}
             <div className="scores">
                 {practicing
                     ? <div>Words left <b>{missed.length}</b></div>

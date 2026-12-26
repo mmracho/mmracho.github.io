@@ -30,6 +30,7 @@ function LevelProgress({ levels, toggleLevel, progress }) {
                             <span className="levelProgress">
                                 <span className="levelCount" id={`progress${level}`}>
                                     <b>{mastered.toLocaleString('en')}</b> <span>of {total.toLocaleString('en')}</span>
+                                    <span className="srOnly">, {started.toLocaleString('en')} started</span>
                                 </span>
                                 <span className="bar">
                                     <span className="mastered" style={{ width: `${mastered / total * 100}%` }} />
