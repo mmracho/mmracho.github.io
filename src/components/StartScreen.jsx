@@ -1,4 +1,4 @@
-import { LevelOptions, ModeOptions } from './Options.jsx';
+import { LevelProgress, ModeOptions } from './Options.jsx';
 import Squares from './Squares.jsx';
 
 // The flower a teacher draws on very good work.
@@ -15,7 +15,7 @@ function StartScreen({ game }) {
             <div className="setup">
                 <h1 tabIndex={-1}>Welcome!</h1>
                 <p>Select your preferred JLPT levels and press Start.</p>
-                <LevelOptions {...game} />
+                <LevelProgress {...game} />
                 <ModeOptions {...game} />
                 {game.notice && <p role="alert" className="notice">{game.notice}</p>}
                 <div className="buttons">
@@ -28,6 +28,7 @@ function StartScreen({ game }) {
                 <p>Select boxes to fill in the answer, then press Check to see if you're correct.</p>
                 <p>Skipping or switching modes resets your current streak. Your highest streak is saved in this browser.</p>
                 <p>Words you skip or get wrong come back sooner, and you can practice them from Missed words.</p>
+                <p>A word is mastered once you get it right on the first try three times. If you miss it, it takes five.</p>
             </div>
         </section>
     );

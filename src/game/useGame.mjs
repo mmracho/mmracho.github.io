@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchPractice, fetchQuest, isCorrect, missedWords } from './fetchQuest.mjs';
+import { fetchPractice, fetchQuest, isCorrect, levelProgress, missedWords } from './fetchQuest.mjs';
 import {
     loadHighestStreak, loadOptions, loadScores, saveHighestStreak, saveOptions, saveScores, updateScore, wordId,
 } from './progress.mjs';
@@ -172,6 +172,7 @@ function useGame() {
     return {
         mode, levels, sound, quest, picks, choices, answer, currentStreak, highestStreak, skipped, result, notice, missed, listOpen,
         practicing: paused !== null,
+        progress: levelProgress(scores),
         canHearLast: lastWord !== null,
         hearLast: () => speak(lastWord),
         start: () => nextQuestion(0),
