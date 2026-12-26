@@ -31,6 +31,8 @@ Needs Node.js 22.22.2 or newer (Node 24: 24.15 or newer). Run `npm install` once
 - `npm run lint` looks for common mistakes in the code
 - `npm run preview` shows the result of `npm run build`
 
+Every pull request runs the lint, the tests and the build automatically (`.github/workflows/checks.yml`).
+
 ## Releasing
 The live site is the built copy in `docs/`. Run `npm run build` and replace the contents of `docs/` with `build/`.
 
