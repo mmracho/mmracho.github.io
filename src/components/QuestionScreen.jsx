@@ -1,3 +1,4 @@
+import NextWord from './NextWord.jsx';
 import { LevelOptions, ModeOptions } from './Options.jsx';
 import Squares from './Squares.jsx';
 
@@ -17,11 +18,14 @@ function QuestionScreen({ game }) {
                     : <button type="button" className="btn" onClick={game.openList}>Missed words ({missed.length})</button>}
             </div>
             {game.notice && <p role="alert" className="notice">{game.notice}</p>}
-            {skipped && (
-                <p role="status" className="skipped">
-                    Skipped: <strong lang="ja">{skipped.kanji}（{skipped.kana}）</strong> {skipped.meaning}
-                </p>
-            )}
+            <div role="status">
+                {skipped && (
+                    <p className="skipped">
+                        Skipped: <strong lang="ja">{skipped.kanji}（{skipped.kana}）</strong> {skipped.meaning}
+                        <NextWord game={game} />
+                    </p>
+                )}
+            </div>
             <div className="question">
                 <section>
                     <h1 tabIndex={-1} lang="ja" aria-label={prompt.join('')} className={prompt.length > 4 ? 'prompt promptLong' : 'prompt'}>

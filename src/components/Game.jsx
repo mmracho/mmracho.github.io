@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import './css/Game.css';
 import MissedWords from './MissedWords.jsx';
+import NextWord from './NextWord.jsx';
 import QuestionScreen from './QuestionScreen.jsx';
 import StartScreen from './StartScreen.jsx';
 import useGame from './javascript/useGame.mjs';
@@ -31,10 +32,11 @@ function Game() {
                 : screen === 'question' ? <QuestionScreen game={game} /> : <StartScreen game={game} />}
             <div role="status">
                 {result && (
-                    <svg className="result" viewBox="0 0 100 100" role="img" aria-label={result.correct ? 'Correct' : 'Wrong'}>
+                    <svg key={result.id} className="result" viewBox="0 0 100 100" role="img" aria-label={result.correct ? 'Correct' : 'Wrong'}>
                         <path d={result.correct ? CIRCLE : CROSS} />
                     </svg>
                 )}
+                {result?.correct && screen === 'question' && <NextWord game={game} />}
             </div>
         </main>
     );

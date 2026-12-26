@@ -5,6 +5,7 @@
 // missed word leaves the list after two of them.
 const SCORES_KEY = 'vocab-game.scores';
 const STREAK_KEY = 'vocab-game.highestStreak';
+const OPTIONS_KEY = 'vocab-game.options';
 const MISSED = -2;
 const MAX_SCORE = 3;
 
@@ -41,4 +42,17 @@ const saveScores = (scores) => save(SCORES_KEY, scores);
 const loadHighestStreak = () => Number(load(STREAK_KEY)) || 0;
 const saveHighestStreak = (streak) => save(STREAK_KEY, streak);
 
-export { wordId, getScore, updateScore, loadScores, saveScores, loadHighestStreak, saveHighestStreak };
+// The levels and mode the player chose last.
+function loadOptions() {
+    const { levels, mode } = load(OPTIONS_KEY) ?? {};
+    return {
+        levels: Array.isArray(levels) ? [1, 2, 3, 4, 5].filter(level => levels.includes(level)) : [],
+        mode: mode === 'kana' ? 'kana' : 'kanji',
+    };
+}
+const saveOptions = (options) => save(OPTIONS_KEY, options);
+
+export {
+    wordId, getScore, updateScore, loadScores, saveScores,
+    loadHighestStreak, saveHighestStreak, loadOptions, saveOptions,
+};
